@@ -1,0 +1,25 @@
+# What this branch adds to RTLPlayground's main
+
+The firmware is [RTLPlayground's](https://github.com/RTLPlayground/firmware). This branch, `main-itg`, is its `main`
+(`d8b1f5f`) with the changes below. Each is on a branch of its own that starts from that `main`, so that any of them can
+go there alone. The last column has the pull requests that are open there. Once RTLPlayground takes one, it comes back
+with their `main`, and its line here goes.
+
+**What the switch does**
+
+| Change | What you notice | Branch | Pull request |
+|---|---|---|---|
+| An SFP port's receiver is checked again once a second | the port no longer stays dead after the other end of a DAC went away and came back | `serdes-sfp-rx-check` | [1173](https://github.com/RTLPlayground/firmware/pull/1173) |
+| Spanning tree: a blocked port is blocked again when the loop returns while the port is learning | it no longer stays in "learning" for as long as the loop lasts, which lost frames for devices on other ports | DrDoof's `fix/stp-loop-hold-learning` | [1010](https://github.com/RTLPlayground/firmware/pull/1010) |
+| Spanning tree: a port without a link stays in "discarding" when spanning tree is turned on | the web page no longer shows empty ports as forwarding | vlw's `pr1-stp-linkdown-discarding` | [1146](https://github.com/RTLPlayground/firmware/pull/1146) |
+
+**Its pages**
+
+| Change | Branch | Pull request |
+|---|---|---|
+| Three board pages name the machine as the build knows it | `docs-board-page-names` | [1171](https://github.com/RTLPlayground/firmware/pull/1171) |
+
+**On this branch alone**
+
+- The version says `itg`, such as `v0.1.0-itg-1a2b3c4`, so that nobody takes a build of this branch for one of
+  RTLPlayground's own.

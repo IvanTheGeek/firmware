@@ -1,4 +1,10 @@
 # RTLPlayground
+
+> This is `main-itg`, IvanTheGeek's version: [RTLPlayground](https://github.com/RTLPlayground/firmware)'s `main` with the
+> changes that [CHANGES.md](CHANGES.md) lists, under the same [MIT license](LICENSE). It is tried on one switch only, a
+> keepLiNK KP-9000-6XHML-X2 (PCB V1.2). For any other, use RTLPlayground's own version. This fork's `main` is theirs,
+> unchanged.
+
 A Playground for Firmware development for advanced user of RTL8372/RTL8373 based 2.5GBit Switches.
 
 For each hardware configuration of these devices, there is usually a managed and an
