@@ -124,7 +124,7 @@ else
 	GIT_VERSION := $(GIT_VERSION)-dirty
 endif
 
-VERSION_EXTENSION = v$(VERSION)-$(GIT_VERSION)
+VERSION_EXTENSION = v$(VERSION)-itg-$(GIT_VERSION)
 FILENAME_EXTENSION = $(VERSION_EXTENSION)-$(MACHINE)
 
 # Path and file name of the final image. BUILDDIR still holds the intermediate
