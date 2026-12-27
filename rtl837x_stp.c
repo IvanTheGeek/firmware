@@ -1250,6 +1250,7 @@ void stp_timers(void) __banked
 					stp_info_while[stp_i] = 0;
 					stp_rrwhile[stp_i] = 0;
 					stp_reroot &= ~((uint16_t)1 << stp_i);
+					stp_loop_held[stp_i] = 0;
 					stp_backup &= ~((uint16_t)1 << stp_i);
 					stp_alt_agreed &= ~((uint16_t)1 << stp_i);
 					stp_heard &= ~((uint16_t)1 << stp_i);

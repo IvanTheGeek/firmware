@@ -2605,6 +2605,42 @@ static void bpdu_wire(uint8_t port, int tagged)
 	uip_len = body + sizeof(mikrotik_wire) - 12;
 }
 
+/* The cable that made the loop is pulled and a plain device goes into the port:
+ * the hold ends with the link, so auto-edge applies as on any other port. The
+ * same loop plugged back in is caught before the port forwards a frame.
+ */
+static void scen_loop_peer_link_flap(void)
+{
+	struct sim_bpdu own = loop_from_port8();
+	int held = 1;
+
+	printf("74. pulling the looped cable ends the loop hold\n");
+	loop_ports_ready();
+	bpdu_in(&own);
+	check_state(7, 1, "the looped port is held");
+	check(stp_loop_held[7] == 0 + 1, "port 1 is recorded as the one that keeps the segment");
+	links_set((1 << 0) | (1 << 8));
+	follow_root(2);
+	check(!stp_loop_held[7], "the hold is gone with the link");
+	links_set((1 << 0) | (1 << 7) | (1 << 8));
+	follow_root(2);
+	check_state(7, 1, "a new link listens first");
+	follow_root(3);
+	check_state(7, 3, "and forwards after the auto-edge delay, not after two forward delays");
+	check((stp_pflags[7] & STP_PF_OPEREDGE) && stp_cnt[STP_CNT_RX][7] == 0, "as an edge port");
+
+	bpdu_in(&own);
+	links_set((1 << 0) | (1 << 8));
+	follow_root(2);
+	links_set((1 << 0) | (1 << 7) | (1 << 8));
+	for (int i = 0; i < 20; i++) {
+		follow_root(1);
+		bpdu_in(&own);
+		held &= port_state(7) == 1;
+	}
+	check(held, "a loop that comes back with the link never gets to forward");
+}
+
 static void scen_mikrotik_wire_capture(void)
 {
 	int attributed = 1;
@@ -2747,6 +2783,7 @@ int main(int argc, char **argv)
 	scen_loop_returns_while_learning();
 	scen_loop_peer_heard_bpdu();
 	scen_loop_peer_autoedge_off();
+	scen_loop_peer_link_flap();
 	scen_mikrotik_wire_capture();
 	scen_port_id_panel();
 	scen_cli_typo_keeps_setting();
