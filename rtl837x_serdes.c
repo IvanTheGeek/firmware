@@ -340,7 +340,6 @@ void static serdes_reset_r(uint8_t sds) {
 	return;
 
 no_reset:
-	print_string("No reset because not active\n");
 	return;
 
 reset:
@@ -583,5 +582,22 @@ void sds_pcs_config(uint8_t sds, __xdata enum sds_modes interface, __xdata bool 
 		default:
 			serdes_reset_x(sds);
 			break;
+	}
+}
+
+/*
+ * A 10GBASE-R receiver can stay without lock when the partner's signal comes
+ * back after a break, so SFP ports are checked again once a second.
+ */
+void sds_check_sfp_rx(void) __banked
+{
+	for (__xdata uint8_t sds = 0; sds < 2; sds++) {
+		if (machine.sds_settings[sds].usage != SDS_SFP)
+			continue;
+
+		reg_read_m(RTL837X_REG_SDS_MODES);
+		uint8_t mode = sds ? (sfr_data[3] >> 5) | ((sfr_data[2] & 0x3) << 3) : sfr_data[3] & 0x1f;
+		if (mode == SDS_10GBASER)
+			serdes_reset_r(sds);
 	}
 }
