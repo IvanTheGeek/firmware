@@ -31,11 +31,17 @@ void            out_reset(void);
 void env_reset(void);           /* clears ring, buffers, editor state */
 
 /* ---- drive the serial input ring exactly like the RX ISR would ----
- * Pushes bytes into the 16-byte sbuf ring, draining via cmd_edit() whenever the
+ * Pushes bytes into the 128-byte sbuf ring, draining via cmd_edit() whenever the
  * ring would overflow, then a final drain. Mirrors real ISR→editor handoff.
  */
 void feed(const char *s);                 /* NUL-terminated */
 void feed_n(const char *s, size_t n);     /* explicit length (for embedded NULs) */
+
+/* ---- the same while the main loop is busy with a command: the ISR stores,
+ * nothing drains, and a byte that finds the ring full is dropped ----
+ */
+void feed_busy(const char *s);
+void feed_busy_n(const char *s, size_t n);
 
 /* ---- watchdog: arm before calling into code that could spin (C4 hang) ---- */
 void watchdog_arm(unsigned seconds, const char *what);

@@ -65,6 +65,62 @@ static void test_second_line_waits(void) {
           "the second line follows once the first is taken");
 }
 
+/* What is pasted while a command runs has to wait in the ring. */
+static void test_pasted_lines_wait(void) {
+    static const char *const lines[] = { "version", "port 2 show", "port 3 show", "mtu 1 show",
+                                         "port 4 show" };
+    printf("[test] five lines pasted at once all arrive whole\n");
+    env_reset();
+    feed("version\n");
+    feed_busy("port 2 show\nport 3 show\nmtu 1 show\nport 4 show\n");
+    for (uint8_t i = 0; i < 5; i++) {
+        CHECK(cmd_available == 1 && t_strcmp((char *)cmd_buffer, lines[i]) == 0, lines[i]);
+        cmd_available = 0;
+        feed("");
+    }
+    CHECK(cmd_available == 0 && cmd_line_len == 0, "and nothing comes after them");
+}
+
+/* A full ring keeps what it has, and does not look empty. */
+static void test_full_ring_drops(void) {
+    char in[SBUF_SIZE];            /* one more than the ring holds */
+    printf("[test] a character that finds the ring full is dropped\n");
+    env_reset();
+    feed("a\n");                   /* while this one waits, the editor leaves the ring alone */
+    t_memset(in, 'b', sizeof(in));
+    in[SBUF_SIZE - 2] = '\n';
+    in[SBUF_SIZE - 1] = 'c';
+    feed_busy_n(in, sizeof(in));
+    feed_busy("d\n");
+    cmd_available = 0;
+    feed("");
+    in[SBUF_SIZE - 2] = 0;
+    CHECK(cmd_available == 1 && t_strcmp((char *)cmd_buffer, in) == 0,
+          "the line that filled the ring is whole");
+    cmd_available = 0;
+    feed("");
+    CHECK(cmd_available == 0 && cmd_line_len == 0, "what found the ring full is gone");
+    feed("e\n");
+    CHECK(cmd_available == 1 && t_strcmp((char *)cmd_buffer, "e") == 0,
+          "the next line is accepted");
+}
+
+/* The editor waits for the end of a sequence. In a full ring none can come. */
+static void test_escape_fills_ring(void) {
+    char seq[SBUF_SIZE - 1];
+    printf("[test] an unfinished sequence that fills the ring does not stop the editor\n");
+    env_reset();
+    t_memset(seq, '1', sizeof(seq));
+    seq[0] = '\033';
+    seq[1] = '[';
+    feed_busy_n(seq, sizeof(seq));
+    feed("");
+    feed_busy("ok\n");
+    feed("");
+    CHECK(cmd_available == 1 && t_strcmp((char *)cmd_buffer, "ok") == 0,
+          "the line after the sequence is accepted");
+}
+
 /* C4 part 1: a line that fills the buffer must not spin forever. */
 static void test_full_line_no_hang(void) {
     char big[200];
@@ -159,6 +215,9 @@ int main(void) {
     test_full_line_no_hang();
     test_full_line_no_overflow();
     test_second_line_waits();
+    test_pasted_lines_wait();
+    test_full_ring_drops();
+    test_escape_fills_ring();
     test_history_keeps_typed_line();
     printf("\n%d checks, %d failed\n", tests_run, tests_failed);
     return tests_failed ? 1 : 0;

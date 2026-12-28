@@ -224,8 +224,7 @@ void isr_serial(void) __interrupt(4)
 {
 	if (RI == 1) {
 		RI = 0;
-		sbuf[sbuf_ptr] = SBUF;
-		sbuf_ptr = (sbuf_ptr + 1) & (SBUF_SIZE - 1);
+		sbuf_put(SBUF);
 	}
 	if (TI == 1) {
 		TI = 0;

@@ -29,7 +29,7 @@ fires — so it drops straight into CI.
 - **`env_tables.c`** carries the globals and leaf calls those two modules link
   against; **`stub/`** stands in for the two headers only a firmware build
   generates, so the harness needs no SDCC build first.
-- **`support.c` / `support.h`** mock the hardware edges: the 16-byte serial ring
+- **`support.c` / `support.h`** mock the hardware edges: the 128-byte serial ring
   (`sbuf`), the command/history buffers, and the character-output sink
   (`write_char` etc.). Buffers are sized **exactly** as on target, so ASan
   redzones catch the same off-by-one overflows the 8051 hits.
