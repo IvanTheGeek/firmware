@@ -187,10 +187,13 @@ void cmd_edit(void) __banked
 					       && sbuf[(l + i) & SBUF_MASK] < '@')
 						i++;
 				}
-				if (i == seq_len)
-					break;
-				if (sbuf[(l + i) & SBUF_MASK] >= ' ')
+				if (i == seq_len) {
+					// Wait for its end, unless the ring is full and none can come
+					if (seq_len != SBUF_MASK)
+						break;
+				} else if (sbuf[(l + i) & SBUF_MASK] >= ' ') {
 					i++;
+				}
 				l += i;
 				l &= SBUF_MASK;
 				continue;

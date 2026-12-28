@@ -29,9 +29,9 @@
 /* Buffer for serial input, SBUF_SIZE must be power of 2 < 256
  * Writing to this buffer is under the sole control of the serial ISR
  * Note that key-presses such as <cursor-left> can create multiple
- * keys (3 to 4) being sent via the serial line, so this must be
- * sufficiently large */
-#define SBUF_SIZE 16
+ * keys (3 to 4) being sent via the serial line, and that pasted lines
+ * wait here while a command runs, so this must be sufficiently large */
+#define SBUF_SIZE 128
 #define SBUF_MASK (SBUF_SIZE - 1)
 
 extern __xdata volatile uint8_t sbuf_ptr;

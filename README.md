@@ -304,6 +304,10 @@ This is also the only way to unbrick your device if something went wrong.
 
 You can connect a serial cable to the UART port found on all the devices, set 8N1 @ 115200 baud.
 
+While a command runs, what you type or paste waits in a buffer of 127 characters, and what does not fit
+is lost. That holds a few pasted lines. To paste more, such as a whole configuration, have your terminal
+program pause after each line, for example for 100 ms.
+
 ## (7) Power Up
 
 When you power up the switch, the device will perform some examples and provide a minimal console

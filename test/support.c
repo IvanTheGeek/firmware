@@ -17,6 +17,7 @@
 extern unsigned int alarm(unsigned int);
 extern void _exit(int);
 #include "rtl837x_common.h"     /* SBUF_SIZE, CMD_BUF_SIZE, CMD_HISTORY_SIZE, decls */
+#include "cmd_editor.h"         /* sbuf_put(), the RX ISR's store */
 #include <test/support.h>
 #include "rtl837x_phy.h"     /* enum phy_type, decls */
 
@@ -89,8 +90,7 @@ void env_reset(void) {
 static void ring_push(uint8_t b) {
     while (((sbuf_ptr + 1) & SBUF_MASK) == l)
         cmd_edit();                          /* drain; under the C4 bug this spins */
-    sbuf[sbuf_ptr] = b;
-    sbuf_ptr = (sbuf_ptr + 1) & SBUF_MASK;
+    sbuf_put(b);
 }
 
 void feed_n(const char *s, size_t n) {
@@ -98,6 +98,12 @@ void feed_n(const char *s, size_t n) {
     cmd_edit();
 }
 void feed(const char *s) { feed_n(s, t_strlen(s)); }
+
+/* What arrives while the main loop is busy: the ISR stores, and nothing drains. */
+void feed_busy_n(const char *s, size_t n) {
+    for (size_t i = 0; i < n; i++) sbuf_put((uint8_t)s[i]);
+}
+void feed_busy(const char *s) { feed_busy_n(s, t_strlen(s)); }
 
 /* -------------------------------- watchdog --------------------------------- */
 static const char *wd_what;
