@@ -1,7 +1,7 @@
 # What this branch adds to RTLPlayground's main
 
 The firmware is [RTLPlayground's](https://github.com/RTLPlayground/firmware). This branch, `main-itg`, is its `main`
-(`ce6dc8c`) with the changes below. Each is on a branch of its own that starts from that `main`, so that any of them can
+(`8b544ef`) with the changes below. Each is on a branch of its own that starts from that `main`, so that any of them can
 go there alone. The last column has the pull requests that are open there. Once RTLPlayground takes one, it comes back
 with their `main`, and its line here goes.
 
@@ -19,7 +19,6 @@ with their `main`, and its line here goes.
 
 | Change | Branch | Pull request |
 |---|---|---|
-| Three board pages name the machine as the build knows it | `docs-board-page-names` | [1171](https://github.com/RTLPlayground/firmware/pull/1171) |
 | The page about SFP ports has the right name for the switch with two 10G slots | `pcb43-v1-port5-los` | [1179](https://github.com/RTLPlayground/firmware/pull/1179) |
 
 **On this branch alone**
