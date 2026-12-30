@@ -152,6 +152,67 @@ static void t_flush(void)
 	CHECK(hw_l2_find(c, 1) == 0 && hw_l2_find(b, 1) != 0, "forget-all drops every learned entry and keeps the static one");
 }
 
+static const uint8_t listed[3][6] = {
+	{ 0x00, 0x11, 0x22, 0x33, 0x44, 0x01 },
+	{ 0x00, 0x11, 0x22, 0x33, 0x44, 0x02 },
+	{ 0x00, 0x11, 0x22, 0x33, 0x44, 0x03 },
+};
+static int table_reads, first_goes_after;
+
+/* The first address goes once so many have been read */
+static void first_goes(void)
+{
+	if (++table_reads == first_goes_after)
+		hw_l2_drop(listed[0], 1);
+}
+
+/* How often the l2 command printed the address that ends in :0<last> */
+static int times_listed(char last)
+{
+	char want[] = "00:11:22:33:44:0?\t";
+	int n = 0;
+	want[16] = last;
+	for (const char *p = out_buf; (p = strstr(p, want)); p++)
+		n++;
+	return n;
+}
+
+static void list_three(const char *what, uint16_t i0, uint16_t i1, uint16_t i2, int goes_after)
+{
+	hw_reset(); out_reset();
+	hw_l2_put(i0, listed[0], 1, 4, false);
+	hw_l2_put(i1, listed[1], 1, 5, false);
+	hw_l2_put(i2, listed[2], 2, CPU_LOGICAL_PORT, true);
+	table_reads = 0;
+	first_goes_after = goes_after;
+	hw_after_table_read = first_goes;
+	watchdog_arm(5, what);
+	port_l2_learned();
+	watchdog_disarm();
+	CHECK(times_listed('1') == 1 && times_listed('2') == 1 && times_listed('3') == 1, what);
+	CHECK(table_reads == 4, "with one read more than there are entries");
+}
+
+static void t_l2_list(void)
+{
+	printf("[test] the l2 command lists each address once, and ends\n");
+	list_three("three addresses", 0x010, 0x020, 0x8f0, 0);
+	const char *a = strstr(out_buf, "00:11:22:33:44:01\t0001\tlearned\t5\n");
+	const char *b = strstr(out_buf, "00:11:22:33:44:02\t0001\tlearned\t6\n");
+	const char *c = strstr(out_buf, "00:11:22:33:44:03\t0002\tstatic\tCPU\n");
+	CHECK(a && b && c && a < b && b < c, "in the order of the table, with VLAN, type and port");
+	list_three("the first and the last index of the table", 0x000, 0x001, 0xfff, 0);
+	list_three("the first address goes right after it is listed", 0x010, 0x020, 0x8f0, 1);
+	list_three("the first address goes while the last one is listed", 0x010, 0x020, 0x8f0, 3);
+
+	hw_reset(); out_reset();
+	hw_l2_put(0x020, listed[1], 1, 5, false);
+	watchdog_arm(5, "a single address");
+	port_l2_learned();
+	watchdog_disarm();
+	CHECK(times_listed('2') == 1, "a single address");
+}
+
 static void t_lag(void)
 {
 	printf("[test] trunk membership and its hash seed\n");
@@ -175,6 +236,7 @@ int main(void)
 	t_l2mc();
 	t_static_mgmt();
 	t_flush();
+	t_l2_list();
 	t_lag();
 	printf("\n%d checks, %d failed\n", tests_run, tests_failed);
 	return tests_failed ? 1 : 0;

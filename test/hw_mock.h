@@ -50,6 +50,11 @@ const struct hw_l2 *hw_l2_find(const uint8_t mac[6], uint16_t vid);
 /* Put an entry the way the switch would hold it: a learned unicast entry on
  * one port, or a static one. mc entries use pmask instead of a port. */
 void hw_l2_put(uint16_t idx, const uint8_t mac[6], uint16_t vid, uint16_t port_or_pmask, bool is_static);
+/* Take an entry out, as the switch does by itself when an address ages out or its port loses the link */
+void hw_l2_drop(const uint8_t mac[6], uint16_t vid);
+/* Called after each table read, for a test that changes the table while the
+ * firmware walks it. hw_reset() clears it. */
+extern void (*hw_after_table_read)(void);
 void hw_l2_decode(const struct hw_l2 *e, uint8_t mac[6], uint16_t *vid, uint16_t *port_or_pmask,
 		  bool *valid, bool *is_static, bool *mc);
 
