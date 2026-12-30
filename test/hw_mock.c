@@ -35,6 +35,7 @@
 
 uint8_t sfr_data[4];
 unsigned long hw_reads, hw_writes;
+void (*hw_after_table_read)(void);
 
 static uint32_t      regfile[0x10000];
 static uint32_t      vlan_tbl[4096];
@@ -49,6 +50,7 @@ void hw_reset(void)
 	memset(counters, 0, sizeof(counters));
 	memset(sfr_data, 0, sizeof(sfr_data));
 	hw_reads = hw_writes = 0;
+	hw_after_table_read = 0;
 }
 
 void     hw_reg_set(uint16_t addr, uint32_t v) { regfile[addr] = v; }
@@ -137,6 +139,13 @@ void hw_l2_put(uint16_t idx, const uint8_t mac[6], uint16_t vid, uint16_t port_o
 	}
 	if (is_static)
 		e->c |= 1u << 16;
+}
+
+void hw_l2_drop(const uint8_t mac[6], uint16_t vid)
+{
+	struct hw_l2 *e = (struct hw_l2 *)hw_l2_find(mac, vid);
+	if (e)
+		e->present = false;
 }
 
 void hw_l2_decode(const struct hw_l2 *e, uint8_t mac[6], uint16_t *vid, uint16_t *port_or_pmask,
@@ -270,6 +279,8 @@ static void reg_store(uint16_t addr, uint32_t v)
 		if (v & TBL_EXECUTE) {
 			table_exec(v);
 			regfile[addr] = v & ~(uint32_t)TBL_EXECUTE;
+			if (hw_after_table_read && !(v & TBL_WRITE))
+				hw_after_table_read();
 		}
 		break;
 	case RTL837x_L2_TBL_FLUSH_CTRL:

@@ -143,7 +143,7 @@ uint8_t  stp_ent_id(uint8_t e) { return e >= STP_LAG_BASE ? e + 101 - STP_LAG_BA
 /* ---- SFP: no module present, reads fail ---- */
 uint8_t sfp_buf[16];
 bool    sfp_read_block(uint8_t slot, uint8_t reg, uint8_t len) { (void)slot; (void)reg; (void)len; return false; }
-void    print_phys_port(uint8_t port) { itoa_short(machine.log_to_phys_port[port]); }
+void    print_phys_port(uint8_t port) { if (port < CPU_LOGICAL_PORT) itoa_short(machine.log_to_phys_port[port]); else print_string("CPU"); }
 
 uint8_t  lacpEnabled;
 uint8_t  lacp_actor_state[10];

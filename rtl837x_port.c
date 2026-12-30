@@ -373,7 +373,6 @@ void port_l2_learned(void) __banked
 
 	print_string("\n\tMAC\t\tVLAN\ttype\tport\n");
 	__xdata uint16_t entry = 0x0000;
-	__xdata uint16_t first_entry = 0xffff; // Table does not have that many entries
 
 	while (1) {
 		uint8_t port = 0;
@@ -385,14 +384,13 @@ void port_l2_learned(void) __banked
 
 		wait_table_ready();
 
+		// The search starts over at the end of the table: an index below the one asked for ends the list.
+		// Waiting for the first entry to come again would not, since it can age out while we print.
 		reg_read_m(RTL837x_TBL_DATA_0);
-		entry = (((uint16_t)sfr_data[2] & 0x0f) << 8) | sfr_data[3];
-		if (first_entry == 0xffff) {
-			first_entry = entry;
-		} else {
-			if (first_entry == entry)
-				break;
-		}
+		uint16_t found = (((uint16_t)sfr_data[2] & 0x0f) << 8) | sfr_data[3];
+		if (found < entry)
+			break;
+		entry = found;
 
 		// MAC
 		reg_read_m(RTL837x_L2_DATA_OUT_B);
