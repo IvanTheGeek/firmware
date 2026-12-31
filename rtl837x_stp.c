@@ -598,6 +598,7 @@ static void stp_claim_root(void)
 	root_bridge_cost = 0;
 	stp_root_port = 0xff;
 	stp_msg_age = 0;
+	stp_newinfo = 0xffff;
 }
 
 
@@ -691,8 +692,10 @@ static void stp_reselect(void)
 	if (stp_best != 0xff) {
 		if (stp_root_port != stp_best
 		    || cmpBytes((__xdata uint8_t *)&root_bridge, (__xdata uint8_t *)&stp_droot[stp_best], 8)) {
-			if (cmpBytes((__xdata uint8_t *)&root_bridge, (__xdata uint8_t *)&stp_droot[stp_best], 8))
+			if (cmpBytes((__xdata uint8_t *)&root_bridge, (__xdata uint8_t *)&stp_droot[stp_best], 8)) {
 				print_string("Updating Root bridge\n");
+				stp_newinfo = 0xffff;
+			}
 			stp_synced_root = 0xff;
 			stp_root_port = stp_best;
 			/* now, not at the next tick: it may be replaced before */
@@ -701,7 +704,10 @@ static void stp_reselect(void)
 			root_bridge.ext = stp_droot[stp_best].ext;
 			memcpy(root_bridge.mac, stp_droot[stp_best].mac, 6);
 		}
-		root_bridge_cost = stp_rpcost[stp_best];
+		if (root_bridge_cost != stp_rpcost[stp_best]) {
+			root_bridge_cost = stp_rpcost[stp_best];
+			stp_newinfo = 0xffff;
+		}
 		stp_msg_age = stp_rxage[stp_best];
 		stp_root_maxage = stp_rxmaxage[stp_best];
 		stp_root_fwd = stp_rxfwd[stp_best];

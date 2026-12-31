@@ -1801,6 +1801,60 @@ static void scen_reply_to_inferior(void)
 	check(tx_frames[1] == n, "better information is not answered");
 }
 
+static void scen_news_at_once(void)
+{
+	struct sim_bpdu r;
+	int guard = 0;
+	int n;
+	int m;
+
+	printf("80. a changed way to the root goes out at once, not with the next hello\n");
+	reset_all();
+	stp_hello_s = 9;
+	stp_pflags[1] &= ~STP_PF_AUTOEDGE;
+	links_set((1 << 1) | (1 << 8));
+	secs(1);
+	r = root_on(8);
+	for (int i = 0; i < 24; i++) {
+		bpdu_in(&r);
+		secs(2);
+	}
+	n = tx_frames[1];
+	while (tx_frames[1] == n && guard++ < 10 * STP_HZ) {
+		if (guard % STP_HZ == 0)
+			bpdu_in(&r);
+		tick(1);
+	}
+	check(stp_root_port == 8 && port_state(1) == 3 && tx_frames[1] == n + 1, "port 2 forwards and has sent its hello");
+	n = tx_frames[1];
+	m = tx_frames[8];
+	r.root_cost = 40000;
+	bpdu_in(&r);
+	tick(1);
+	check(tx_frames[1] == n + 1 && swap32(last_tx[1].root_path_cost) == 60000, "a longer way goes out with the next tick");
+	bpdu_in(&r);
+	tick(STP_HZ);
+	check(tx_frames[1] == n + 1, "the same news once more does not");
+	r.root_cost = 0;
+	bpdu_in(&r);
+	tick(1);
+	check(tx_frames[1] == n + 2 && swap32(last_tx[1].root_path_cost) == 20000, "a shorter way does");
+	r.root_prio = 0x30;
+	bpdu_in(&r);
+	tick(1);
+	check(tx_frames[1] == n + 3 && last_tx[1].root.prio == 0x30, "and so does another root");
+	check(tx_frames[8] == m, "the root port says nothing of it");
+	links_set(1 << 1);
+	for (guard = 0; stp_root_port != 0xff && guard < 2 * STP_HZ; guard++)
+		tick(1);
+	tick(1);
+	check(tx_frames[1] == n + 4 && !memcmp(last_tx[1].root.mac, uip_ethaddr.addr, 6), "once the root is gone, this switch claims to be it at once");
+	stp_prio = 0x40;
+	stp_prio_apply();
+	tick(1);
+	check(tx_frames[1] == n + 5 && last_tx[1].root.prio == 0x40, "and says at once when its own priority changes");
+}
+
 static void scen_backup_role(void)
 {
 	struct sim_bpdu r;
@@ -2957,6 +3011,7 @@ int main(int argc, char **argv)
 	scen_dispute();
 	scen_learning_state();
 	scen_reply_to_inferior();
+	scen_news_at_once();
 	scen_backup_role();
 	scen_migrate_to_stp();
 	scen_migrate_back();
