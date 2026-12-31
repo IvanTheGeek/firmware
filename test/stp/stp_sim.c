@@ -1038,6 +1038,7 @@ static void scen_tc_propagation(void)
 }
 
 extern uint16_t stp_tcwhile[STP_ENTITIES];
+extern uint16_t stp_sec_tick;
 
 static void settle(const struct sim_bpdu *r, uint16_t ports)
 {
@@ -1061,6 +1062,7 @@ static void scen_tc_each_flushes(void)
 	const uint16_t others = LINK(2) | LINK(3);
 	struct sim_bpdu r;
 	struct sim_bpdu rtc;
+	uint16_t count;
 	int tc2;
 
 	printf("62. every TC heard inside the TC window flushes again\n");
@@ -1075,17 +1077,109 @@ static void scen_tc_each_flushes(void)
 	rtc = r;
 	rtc.flags = BPDU_ROLE_DESIGNATED | BPDU_FLAG_LEARNING | BPDU_FLAG_FORWARDING | BPDU_FLAG_TC;
 	bpdu_in(&rtc);
-	tick(2);
-	tc2 = tc_frames[PORT(2)];
-	tick(STP_HZ);
+	count = stp_tc_count;
+	tick(STP_HZ + 2);
 	bpdu_in(&rtc);
 	tick(2);
+	check(stp_tc_count == count, "a TC that is heard twice counts as one change");
 	for (int p = 0; p < NPORTS; p++)
 		if ((others >> p) & 1)
 			check(flush_count[p] == 2, "the second TC flushes the other forwarding ports again");
 	check(flush_count[PORT(9)] == 0, "but never the port it came in on");
+	tick(2 * STP_HZ);
+	tc2 = tc_frames[PORT(2)];
 	tick(5 * STP_HZ);
-	check(tc_frames[PORT(2)] - tc2 <= 2, "and does not stretch the TC window");
+	check(tc_frames[PORT(2)] == tc2, "and does not stretch the TC window");
+}
+
+/* One tick after port 2 has sent its regular BPDU: the next two are due in two
+ * and in four seconds, and a TC window that opens now is over in between. */
+static void after_a_regular_one(void)
+{
+	int sent = tx_frames[PORT(2)];
+
+	for (int i = 0; i < 3 * STP_HZ && tx_frames[PORT(2)] == sent; i++)
+		tick(1);
+	check(tx_frames[PORT(2)] == sent + 1, "port 2 sends its regular BPDU");
+}
+
+static void scen_second_change(void)
+{
+	const uint16_t others = LINK(2) | LINK(3);
+	struct sim_bpdu agree = { .port = PORT(2), .root_prio = 0x40, .root_cost = 42000, .br_prio = 0x90, .port_id = 1, .flags = 0x78 };
+	struct sim_bpdu r;
+	struct sim_bpdu rtc;
+	int tc2;
+	int tc3;
+
+	printf("88. a second change goes out at once, too, and doesn't wait for the next hello\n");
+	reset_all();
+	stp_pflags[PORT(2)] &= ~STP_PF_AUTOEDGE;
+	stp_pflags[PORT(3)] &= ~STP_PF_AUTOEDGE;
+	links_set(others | LINK(9));
+	secs(1);
+	r = root_on(PORT(9));
+	settle(&r, others);
+	rtc = r;
+	rtc.flags = 0x3d;
+	after_a_regular_one();
+	bpdu_in(&rtc);
+	tick(STP_HZ);
+	bpdu_in(&r);
+	tick(STP_HZ + STP_HZ / 2);
+	tc2 = tc_frames[PORT(2)];
+	bpdu_in(&rtc);
+	tick(2);
+	check(tc_frames[PORT(2)] == tc2 + 1, "one that is heard 2.5 seconds after the first is passed on");
+	tick(5 * STP_HZ);
+	check(tc_frames[PORT(2)] == tc2 + 1, "once");
+
+	settle(&r, others);
+	after_a_regular_one();
+	bpdu_in(&rtc);
+	tick(2 * STP_HZ + 5);
+	r.flags = 0x3e;
+	r.root_cost = 2000;
+	bpdu_in(&r);
+	tick(2);
+	check_state(PORT(2), STP_DISCARDING, "a proposal shuts port 2");
+	tc2 = tc_frames[PORT(2)];
+	memcpy(agree.root_mac, ROOT_MAC, 6);
+	memcpy(agree.br_mac, PEER_MAC, 6);
+	bpdu_in(&agree);
+	tick(2);
+	check_state(PORT(2), STP_FORWARDING, "and the neighbour's agreement opens it again");
+	check(tc_frames[PORT(2)] == tc2 + 1, "which port 2 says at once, 2.2 seconds after it passed another change on");
+	r.flags = 0;
+	rtc.root_cost = r.root_cost;
+	for (int i = 0; i < 3; i++) {
+		bpdu_in(&r);
+		secs(2);
+	}
+	check_state(PORT(3), STP_DISCARDING, "port 3 is still shut, as nobody agreed there");
+	tc3 = tc_frames[PORT(3)];
+	bpdu_in(&rtc);
+	secs(3);
+	check(tc_frames[PORT(3)] == tc3, "so it passes no change on");
+
+	/* One BPDU a second: the regular one takes that of the second in which the
+	 * TC window ends, and the window is over before the next second begins. */
+	stp_txhold = 1;
+	settle(&r, others);
+	after_a_regular_one();
+	check(stp_sec_tick < STP_HZ / 2, "in the first half of a second");
+	tick(STP_HZ + 10);
+	bpdu_in(&rtc);
+	tick(STP_HZ);
+	bpdu_in(&r);
+	after_a_regular_one();
+	check(last_tx[PORT(2)].flags & 0x01, "and still tells of the first change");
+	tc2 = tc_frames[PORT(2)];
+	bpdu_in(&rtc);
+	tick(2);
+	check(tc_frames[PORT(2)] == tc2, "the hold count keeps the second one back");
+	tick(STP_HZ);
+	check(tc_frames[PORT(2)] == tc2 + 1, "and it goes out in the next second");
 }
 
 static void scen_tc_legacy_tcn(void)
@@ -2215,8 +2309,6 @@ static void scen_no_tx_without_link(void)
 	check(tx_frames[1] > 0, "once its link is up it sends");
 }
 
-extern uint16_t stp_sec_tick;
-
 static void scen_hold_count(void)
 {
 	struct sim_bpdu prop;
@@ -2771,6 +2863,7 @@ int main(int argc, char **argv)
 	scen_tc_window_rstp();
 	scen_tc_propagation();
 	scen_tc_each_flushes();
+	scen_second_change();
 	scen_tc_legacy_tcn();
 	scen_alt_forgets();
 	scen_edge_no_tc();
