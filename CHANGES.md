@@ -2,8 +2,8 @@
 
 The firmware is [RTLPlayground's](https://github.com/RTLPlayground/firmware). This branch, `main-itg`, is its `main`
 (`7650269`) with the changes below. Each is on a branch of its own that starts from that `main`, so that any of them can
-go there alone. The last column has the pull requests that are open there. Once RTLPlayground takes one, it comes back
-with their `main`, and its line here goes.
+go there alone, or on top of the branch that its line names. The last column has the pull requests that are open there.
+Once RTLPlayground takes one, it comes back with their `main`, and its line here goes.
 
 **What the switch does**
 
@@ -13,6 +13,9 @@ with their `main`, and its line here goes.
 | Spanning tree: a port without a link stays in "discarding" when spanning tree is turned on | the web page no longer shows empty ports as forwarding | vlw's `pr1-stp-linkdown-discarding` | [1146](https://github.com/RTLPlayground/firmware/pull/1146) |
 | Spanning tree: pulling the cable of a port that was blocked for a loop ends the block | the next device in that port waits 3 seconds, as on any port, not 30 | `stp-loop-hold-link-down` | |
 | Spanning tree: when the network changes, a switch also forgets the addresses that it learned at a port which it shuts for that change | in a ring of switches, a computer that says nothing by itself is reached at once when a pulled cable is back. Before, what was for it could go to the shut port, for up to five minutes | `stp-clear-shut-ports` | |
+| Spanning tree: a switch puts its other ports back to discarding each time the news about the root changes, before it agrees to it, and an agreement that was meant for older news opens no port | a ring of switches stays free of loops when its root is switched off or gets a worse priority. Before, there was a loop of 2 to 9 seconds in half of the cases, and now and then a longer one | `stp-root-loop` | |
+| Spanning tree: when it starts on a link that is already up, a port sends its first message at once. Before, it waited for the hello time | with a hello time of 4 to 10 seconds, switches no longer take each other for computers at the start and make a loop until the first message | `stp-first-message` | |
+| Spanning tree: a port that was the way to the root a moment ago opens again as soon as the switch on the other side agrees. Before, it stayed shut for 15 seconds | after a second change soon after the first one, a switch in a ring is cut off for one or two seconds, not for up to 16. All switches of a ring need the change two rows up first: with an older firmware in one of them, a ring that loses its root can have a loop of half a minute | `stp-old-root-port`, on top of `stp-root-loop` | |
 | On board versions 1.1 and 1.2, port 5 has no signal flag any more. The pin it was read from is one of the port's own lights | the port's details no longer say that the signal is lost while a 1G link works | `pcb43-v1-port5-los` | [1179](https://github.com/RTLPlayground/firmware/pull/1179) |
 | The serial console holds 127 characters that come in while a command runs, where it held 16. A character that finds no room is dropped, where it was written over one that waited | a few commands pasted into the serial console at once are all run as they were typed. A whole config still needs a pause after each line | `serial-paste-ring` | |
 | The `l2` command, the list of learned addresses, ends when it has been through the table once. Before, it waited for the first address of the list to come up again | the switch no longer stops answering, its web page too, when that address goes while the list is printed | `l2-list-end` | |
