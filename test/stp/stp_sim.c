@@ -2065,6 +2065,32 @@ static void scen_recent_root(void)
 	stp_pcost[2] = 0;
 }
 
+static void scen_root_for_a_moment(void)
+{
+	struct sim_bpdu r2;
+	struct sim_bpdu r9;
+
+	printf("78. a port that was the root port for less than a tick is a recent root port, too\n");
+	reset_all();
+	stp_pflags[1] &= ~STP_PF_AUTOEDGE;
+	stp_pflags[8] &= ~STP_PF_AUTOEDGE;
+	links_set(1 << 1);
+	secs(36);
+	check_state(1, 3, "port 2 forwards as a designated port");
+	links_set((1 << 1) | (1 << 8));
+	secs(2);
+	check_state(8, 1, "port 9 is new and discarding");
+	r2 = root_on(1);
+	r2.root_cost = 40000;
+	r9 = root_on(8);
+	bpdu_in(&r2);
+	check(stp_root_port == 1 && port_state(1) == 3, "port 2 becomes the root port and forwards");
+	bpdu_in(&r9);
+	check(stp_root_port == 8, "port 9 takes over within the same tick");
+	check_state(8, 3, "and forwards at once");
+	check_state(1, 1, "port 2 has been put back to discarding for it");
+}
+
 static void scen_recent_backup(void)
 {
 	struct sim_bpdu r;
@@ -2745,6 +2771,7 @@ int main(int argc, char **argv)
 	scen_agreement_from_alternate();
 	scen_admin_edge_link_up();
 	scen_recent_root();
+	scen_root_for_a_moment();
 	scen_recent_backup();
 	scen_short_bpdu();
 	scen_port_roles();
