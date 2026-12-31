@@ -119,8 +119,9 @@ discarding sets the proposal flag, and forwards as soon as the bridge on the
 other side answers with an agreement. When the root port receives a proposal,
 the switch first puts its other non-edge designated ports back to discarding
 (they propose in turn), then forwards the root port and answers with an
-agreement; this sync happens once per root port, later proposals are only
-answered. An alternate or backup port that receives a proposal does the same
+agreement; this sync happens once for what the root port has heard, a
+proposal that says the same again is only answered.
+An alternate or backup port that receives a proposal does the same
 sync once for the information it holds and answers with an agreement in a
 BPDU with the alternate role, so the bridge on the other side does not have
 to wait out its timers; it stays discarding itself. An agreement is accepted

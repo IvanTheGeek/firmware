@@ -1572,6 +1572,47 @@ static void scen_repeated_proposal(void)
 	check(agreements == 5, "every repeated proposal is answered with an agreement");
 }
 
+static void scen_changed_news_syncs_again(void)
+{
+	struct sim_bpdu prop;
+	struct sim_bpdu agree = {
+		.port = 1, .root_prio = 0x40, .root_cost = 22000, .br_prio = 0x80, .port_id = 3, .flags = 0x78
+	};
+
+	printf("75. changed news on the root port syncs the other ports again\n");
+	reset_all();
+	stp_pflags[1] &= ~STP_PF_AUTOEDGE;
+	links_set((1 << 1) | (1 << 8));
+	secs(1);
+	prop = root_on(8);
+	prop.flags = 0x3e;
+	bpdu_in(&prop);
+	tick(2);
+	memcpy(agree.root_mac, ROOT_MAC, 6);
+	memcpy(agree.br_mac, PEER_MAC, 6);
+	bpdu_in(&agree);
+	tick(2);
+	check_state(1, 3, "port 2 forwards once its neighbour has agreed");
+	prop.root_cost = 40000;
+	last_tx[8].flags = 0;
+	bpdu_in(&prop);
+	check_state(1, 1, "a proposal with a longer way to the root puts it back to discarding");
+	tick(2);
+	check((last_tx[8].flags & 0x40) != 0, "and then the root port agrees");
+	agree.root_cost = 62000;
+	bpdu_in(&agree);
+	tick(2);
+	check_state(1, 3, "port 2 forwards again once its neighbour has agreed to that, too");
+	last_tx[8].flags = 0;
+	bpdu_in(&prop);
+	tick(2);
+	check_state(1, 3, "the same proposal once more leaves it alone");
+	check((last_tx[8].flags & 0x40) != 0, "and is answered with an agreement");
+	prop.root_cost = 0;
+	bpdu_in(&prop);
+	check_state(1, 1, "one with a shorter way puts it back to discarding, too");
+}
+
 static void scen_dispute(void)
 {
 	struct sim_bpdu r;
@@ -2659,6 +2700,7 @@ int main(int argc, char **argv)
 	scen_rapid_reroot();
 	scen_agreement_other_root();
 	scen_repeated_proposal();
+	scen_changed_news_syncs_again();
 	scen_dispute();
 	scen_learning_state();
 	scen_reply_to_inferior();
