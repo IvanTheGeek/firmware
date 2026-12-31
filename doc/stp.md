@@ -134,7 +134,7 @@ comes up again or `stp port <n> mcheck`. Any worse information heard on a design
 not, is answered with a BPDU at once instead of at the next hello, so the
 other bridge learns sooner that it is not the designated one. Information heard on a port stays
 valid for three of the sender's hello times, or until the switch has better
-information itself; a BPDU whose message age has
+information itself or the sender's port isn't the designated one any more; a BPDU whose message age has
 reached its max age is not used at all. When the root port's information
 expires the switch moves to the next best port, or reclaims the root role if
 there is none.
@@ -149,6 +149,13 @@ news of a lost root goes round a ring, and ports that have to stay shut open
 meanwhile. Where a longer way is the only one left, it takes half a second more
 until the switch uses it. A pulled cable is another case: if it was the way to the
 root, the next best port takes over at once.
+
+When somebody gives the root a worse priority, other bridges can go on telling
+of it with the old one, some for six seconds and more. The switch doesn't follow
+such news if that root is the switch itself, or a neighbour that has told of its
+new priority. The neighbour's word holds for max age, or until its link goes.
+The port that hears the old news stays shut meanwhile, since the other bridge
+doesn't agree to anything else yet, and to open the port could close a loop.
 
 Among ports offering the same root, the lowest root path cost wins, then the
 designated bridge, the designated port ID, and finally this switch's own port
