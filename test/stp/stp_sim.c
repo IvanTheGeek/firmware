@@ -2167,6 +2167,41 @@ static void scen_no_tx_without_link(void)
 	check(tx_frames[1] > 0, "once its link is up it sends");
 }
 
+extern uint16_t stp_sec_tick;
+
+static void scen_hold_count(void)
+{
+	struct sim_bpdu prop;
+	int n;
+
+	printf("81. what the hold count keeps back goes out in the next second, not with the next hello\n");
+	reset_all();
+	stp_hello_s = 9;
+	stp_txhold = 1;
+	links_set(1 << 8);
+	secs(3);
+	while (stp_sec_tick)
+		tick(1);
+	prop = root_on(8);
+	prop.flags = 0x3e;
+	n = tx_frames[8];
+	bpdu_in(&prop);
+	tick(1);
+	check(tx_frames[8] == n + 1 && (last_tx[8].flags & 0x40), "a proposal is answered with an agreement");
+	prop.root_cost = 40000;
+	bpdu_in(&prop);
+	tick(STP_HZ - 2);
+	check(tx_frames[8] == n + 1, "the answer to the next one waits, for one BPDU a second is the limit");
+	last_tx[8].flags = 0;
+	tick(1);
+	check(tx_frames[8] == n + 2 && (last_tx[8].flags & 0x40), "and goes out as soon as the next second begins");
+	for (int i = 0; i < 3 * STP_HZ; i++) {
+		bpdu_in(&prop);
+		tick(1);
+	}
+	check(tx_frames[8] == n + 5, "150 proposals in three seconds get three answers");
+}
+
 static void scen_counters(void)
 {
 	struct sim_bpdu r;
@@ -2721,6 +2756,7 @@ int main(int argc, char **argv)
 	scen_short_bpdu();
 	scen_port_roles();
 	scen_no_tx_without_link();
+	scen_hold_count();
 	scen_counters();
 	scen_path_cost_method();
 	scen_bpdu_handling();

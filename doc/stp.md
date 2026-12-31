@@ -85,6 +85,9 @@ encodes. All configured values are in seconds:
 | `stp fwd <n>` | 15 | 4–30 |
 | `stp txhold <n>` | 6 | 1–10 |
 
+A port sends at most `txhold` BPDUs in a second. What it has to say beyond that
+waits for the next second and then goes out as one BPDU.
+
 802.1D also requires `2 * (fwd - 1) >= maxage >= 2 * (hello + 1)`. A
 command typed on the console or sent by the web page that would break it is
 refused and the value stays as it was, so change the values in an order that
