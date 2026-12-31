@@ -129,8 +129,12 @@ from a root or an alternate port on the other side, if it names the root that
 this switch follows and no better way there than this switch has: one that
 does was meant for an earlier BPDU of this switch.
 A new root port forwards at once, after every port that was root within
-the last forward delay has been put back to discarding; such a recent root
-port stays closed, even to an agreement, until that forward delay is over.
+the last forward delay has been put back to discarding. Such a port forwards
+again as soon as the bridge on the other side agrees. That relies on every
+bridge of a ring putting its ports back as described above. One with a firmware
+from before that agrees to changed news with its other ports open, and when the
+ring loses its root it can then loop for half a minute. So update all switches
+of a ring together.
 A new root port that was a backup port within the last two hello times does
 not take the fast path and waits for its timers.
 
