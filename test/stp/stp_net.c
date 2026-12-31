@@ -11,6 +11,8 @@
  *    not arrive, though there are cables to it. A port on the way is shut, or a switch still has it at another port.
  * And once the net is at rest, whether all messages name the right root.
  *
+ * The nets are those of the list below, and some that are drawn at random.
+ *
  *	./build/stp_net					all nets of this file
  *	./build/stp_net 'ab bc ca' '40 a stp prio 15' 7	one net with the seed 7, and all that happens in it
  */
@@ -41,6 +43,8 @@
 #define REST_MAX (40 * SEC) /* after the last event no port changes any more */
 #define END (50 * SEC) /* after the last event the net is over */
 
+#define RANDOM 200 /* nets */
+
 /* A net has cables, each named by the switches at its ends, and events, each with its second:
  *	-ab, +ab	a cable from a to b is pulled, or put back
  *	-a, +a		switch a loses its power, or gets it back
@@ -57,6 +61,24 @@ static const struct net {
 		"40 -ab; 60 -ab; 80 +ab; 100 +ab" },
 	{ "a cable that has both ends in the same switch", "ab bb", "40 -bb; 60 +bb" },
 	{ "a ring of three, whose spare cable goes and comes back", "ab bc ca", "40 -bc; 60 +bc" },
+	{ "a ring of three, whose cables at the root go and come back", "ab bc ca",
+		"40 -ab; 60 +ab; 80 -ca; 100 +ca" },
+	{ "a ring of four, whose cable at the root goes and comes back", "ab bc cd da", "40 -ab; 60 +ab" },
+	{ "a ring of three, where one cable goes shortly after another one came back", "ab bc ca",
+		"40 -ca; 43 +ca; 46 -ab" },
+	{ "a ring of three, whose root gets a worse priority, and its old one back", "ab bc ca",
+		"40 a stp prio 15; 60 a stp prio 1" },
+	{ "a ring of three, and next to it the root, which goes and comes back", "ab bc cd db", "40 -a; 60 +a" },
+	{ "four, each cabled to each, and next to them the root, which goes and comes back", "ab bc bd be cd ce de",
+		"40 -a; 60 +a" },
+	{ "two rings with a common cable, and next to it the root, which goes and comes back", "ab bc bd cd be ce",
+		"40 -a; 60 +a" },
+	{ "a ring of three with 9 seconds between messages, where one starts its spanning tree anew", "ab bc ca",
+		"20 * stp hello 9; 40 c stp on" },
+	{ "a ring of three with 9 seconds between messages, whose cable at the root goes and comes back", "ab bc ca",
+		"20 * stp hello 9; 40 -ab; 60 +ab" },
+	{ "the same, with one message a second at most", "ab bc ca",
+		"20 * stp hello 9; 20 * stp txhold 1; 40 -ab; 60 +ab" },
 };
 
 static struct {
@@ -509,6 +531,11 @@ static void play(const char *names, const char *events, unsigned seed)
 		happens(event + skip);
 	}
 	run(last_event + REST_MAX);
+	if (strstr(events, "version stp")) { /* the old protocol takes its time, so only the end counts */
+		for (int i = 0; i < SWITCHES * SWITCHES; i++)
+			lost[i / SWITCHES][i % SWITCHES] = (struct wrong){ .since = -1 };
+		look();
+	}
 	resting = true;
 	run(last_event + END);
 	look();
@@ -520,8 +547,73 @@ static void play(const char *names, const char *events, unsigned seed)
 			dlclose(sw[a].lib);
 }
 
+/* A net of two to seven switches with one cable or more to spare, and six events. Two switches can have more than one
+ * cable to each other, and a switch one to itself. In every fourth net some speak the old protocol. Most events meet
+ * the root, and most come before the net has come to rest after the one before. */
+static void draw(unsigned seed, char *names, char *events)
+{
+	static const double wait[] = { 0.3, 1, 3, 8, 20 };
+	int order[SWITCHES], ports[SWITCHES] = { 0 }, prio[SWITCHES], ends[CABLES][2], n, spare, on = 0, count = 0;
+	bool in[CABLES], power[SWITCHES];
+	double at = 40;
+
+	dice = 0x2545f4914f6cdd1dULL ^ seed * 0x9e3779b97f4a7c15ULL;
+	for (int i = 0; i < 8; i++)
+		between(0, 1);
+	n = between(2, SWITCHES);
+	for (int a = 0; a < n; a++) {
+		int i = between(0, a);
+		order[a] = order[i];
+		order[i] = a;
+		prio[a] = a + 1;
+		power[a] = true;
+		on++;
+		if (seed % 4 == 0 && between(0, 2) == 0)
+			events += sprintf(events, "0 %c stp version stp; ", 'a' + a);
+	}
+	spare = between(1, n);
+	for (int i = 1; i < n + spare; i++) {
+		int a = order[i < n ? i : between(0, n - 1)], b = order[between(0, i < n ? i - 1 : n - 1)];
+		if (ports[a] > PORTS - 2 || ports[b] > PORTS - 2)
+			continue;
+		ports[a]++;
+		ports[b]++;
+		in[count] = true;
+		ends[count][0] = a;
+		ends[count++][1] = b;
+		names += sprintf(names, "%s%c%c", count > 1 ? " " : "", 'a' + a, 'a' + b);
+	}
+	for (int i = 0; i < 6; i++, at += wait[between(0, 4)]) {
+		int root = 0, a, c = between(0, count - 1), what = between(0, 9);
+		for (int b = 0; b < n; b++)
+			if (power[b] && (!power[root] || prio[b] < prio[root]))
+				root = b;
+		a = between(0, 9) < 7 ? root : (int)between(0, n - 1);
+		events += sprintf(events, "%s%.1f ", i ? "; " : "", at);
+		if (what < 3 && power[a]) {
+			for (bool taken = true; taken;) {
+				taken = false;
+				prio[a] = between(0, 15);
+				for (int b = 0; b < n; b++)
+					taken |= b != a && prio[b] == prio[a];
+			}
+			events += sprintf(events, "%c stp prio %d", 'a' + a, prio[a]);
+		} else if (what < 6 && (!power[a] || on > 2)) {
+			power[a] = !power[a];
+			on += power[a] ? 1 : -1;
+			prio[a] = a + 1;
+			events += sprintf(events, "%c%c", power[a] ? '+' : '-', 'a' + a);
+		} else {
+			in[c] = !in[c];
+			events += sprintf(events, "%c%c%c", in[c] ? '+' : '-', 'a' + ends[c][0], 'a' + ends[c][1]);
+		}
+	}
+}
+
 int main(int argc, char **argv)
 {
+	char names[3 * CABLES], events[512];
+
 	alarm(300); /* the firmware may hang */
 	if (argc == 4) {
 		verbose = true;
@@ -534,6 +626,11 @@ int main(int argc, char **argv)
 		printf("%zu. %s\n", i + 1, nets[i].what);
 		for (unsigned seed = 1; seed <= 10; seed++)
 			play(nets[i].cables, nets[i].events, seed);
+	}
+	printf("%zu. %d nets at random\n", sizeof(nets) / sizeof(nets[0]) + 1, RANDOM);
+	for (unsigned seed = 1; seed <= RANDOM; seed++) {
+		draw(seed, names, events);
+		play(names, events, seed);
 	}
 	if (failures) {
 		printf("\n%d check(s) failed\n", failures);

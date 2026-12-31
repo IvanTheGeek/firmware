@@ -66,7 +66,7 @@ port that changes. This one is from a firmware whose ports take no agreement:
 To add a net, add a line to `nets[]`: its cables, such as `ab bc ca` for a ring
 of three, and what happens at which second. Each net is played ten times, and
 each time the switches start at other moments, and the BPDUs take other times on
-their way.
+their way. After those come 200 nets that are drawn at random.
 
 ## Adding a test for another module
 1. Write `test_<module>.c` with `main()` driving the module's entry points and
