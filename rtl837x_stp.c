@@ -691,6 +691,8 @@ static void stp_reselect(void)
 				print_string("Updating Root bridge\n");
 			stp_synced_root = 0xff;
 			stp_root_port = stp_best;
+			/* now, not at the next tick: it may be replaced before */
+			stp_rrwhile[stp_best] = FWD_TICKS;
 			root_bridge.prio = stp_droot[stp_best].prio;
 			root_bridge.ext = stp_droot[stp_best].ext;
 			memcpy(root_bridge.mac, stp_droot[stp_best].mac, 6);
