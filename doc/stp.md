@@ -153,10 +153,22 @@ RST BPDU after the migrate time switches it back, and so does a link that
 comes up again or `do stp.port.N.mcheck`. Any worse information heard on a designated port, disputed or
 not, is answered with a BPDU at once instead of at the next hello, so the
 other bridge learns sooner that it is not the designated one. Information heard on a port stays
-valid for three of the sender's hello times; a BPDU whose message age has
+valid for three of the sender's hello times, or until the switch has better
+information itself; a BPDU whose message age has
 reached its max age is not used at all. When the root port's information
 expires the switch moves to the next best port, or reclaims the root role if
 there is none.
+
+When the bridge on the root port reports that the root is gone, or that its way
+there got longer, other bridges may not know it yet. What they said before can
+rest on the way that is gone, or on this switch. So for half a second the switch
+follows only a bridge that was nearer to that root than the switch was itself:
+such a bridge has a way of its own. Then the ports that heard anything else about
+that root ask for it again, by claiming the segment in a BPDU. Without this, old
+news of a lost root goes round a ring, and ports that have to stay shut open
+meanwhile. Where a longer way is the only one left, it takes half a second more
+until the switch uses it. A pulled cable is another case: if it was the way to the
+root, the next best port takes over at once.
 
 Among ports offering the same root, the lowest root path cost wins, then the
 designated bridge, the designated port ID, and finally this switch's own port

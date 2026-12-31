@@ -108,6 +108,9 @@ __xdata uint16_t stp_agree;		/* bit per port: answer with an agreement in the ne
 __xdata uint16_t stp_rrwhile[STP_ENTITIES];	/* ticks the port still counts as a recent root port */
 __xdata uint16_t stp_rbwhile[STP_ENTITIES];	/* ticks the port still counts as a recent backup port */
 __xdata uint8_t  stp_synced_root;	/* root port the last sync was done for, 0xff = none */
+__xdata struct bridge stp_doubt_root;	/* the root that our way to was lost or got longer a moment ago */
+__xdata uint32_t stp_doubt_cost;	/* our cost to it before that */
+__xdata uint8_t  stp_doubt_while;	/* ticks for which news of it may still be old, 0 = none */
 __xdata uint16_t stp_backup;		/* bit per port: blocked because another port of ours owns the segment */
 __xdata uint16_t stp_alt_agreed;	/* bit per port: alternate or backup port that already agreed to the information it holds */
 __xdata uint16_t stp_legacy;		/* bit per port: the neighbour speaks 802.1D, send Config BPDUs and TCN */
@@ -127,6 +130,7 @@ __xdata uint8_t  stp_ss_i;
 __xdata uint8_t  stp_lag;
 
 #define STP_EDGE_DELAY	(3 * STP_HZ)	/* auto-edge: forward after 3 s without BPDU */
+#define STP_DOUBT	(STP_HZ / 2)	/* time for old news of a lost root to be taken back */
 
 #define MAXAGE_S	(stp_root_port == 0xff ? stp_maxage_s : stp_root_maxage)
 #define FWD_S		(stp_root_port == 0xff ? stp_fwddelay_s : stp_root_fwd)
@@ -618,6 +622,35 @@ static uint8_t stp_info_fresh(uint8_t port) __reentrant
 }
 
 
+/* Is this news of the root in doubt, from a bridge that was no nearer to it than
+ * we were? It may have had it from us, or from the bridge that we had it from,
+ * and not know yet that it is over. A bridge that was nearer has its own way. */
+static uint8_t stp_doubtful(uint8_t port) __reentrant
+{
+	return stp_dcost[port] >= stp_doubt_cost
+	       && !cmpBytes((__xdata uint8_t *)&stp_droot[port], (__xdata uint8_t *)&stp_doubt_root, 8);
+}
+
+
+/* The bridge on the root port may just have told us that the root is gone, or
+ * further away than before. If more such news follows, the shortest way still
+ * counts, or old news could go round a ring and get longer each time. */
+static void stp_doubt_check(void) __reentrant
+{
+	if (stp_root_port == 0xff || !stp_info_fresh(stp_root_port))
+		return;
+	stp_cmp = cmpBytes((__xdata uint8_t *)&stp_droot[stp_root_port], (__xdata uint8_t *)&root_bridge, 8);
+	if (stp_cmp < 0 || (!stp_cmp && stp_dcost[stp_root_port] + PCOST(stp_root_port) <= root_bridge_cost))
+		return;
+	if (!stp_doubt_while || root_bridge_cost < stp_doubt_cost
+	    || cmpBytes((__xdata uint8_t *)&stp_doubt_root, (__xdata uint8_t *)&root_bridge, 8)) {
+		memcpy(&stp_doubt_root, &root_bridge, 8);
+		stp_doubt_cost = root_bridge_cost;
+	}
+	stp_doubt_while = STP_DOUBT;
+}
+
+
 static int8_t stp_cmp_root_path(uint8_t a, uint8_t b) __reentrant
 {
 	stp_cmp = cmpBytes((__xdata uint8_t *)&stp_droot[a], (__xdata uint8_t *)&stp_droot[b], 8);
@@ -682,6 +715,7 @@ static void stp_reselect(void)
 	stp_self.ext = 0x00;
 	memcpy(stp_self.mac, uip_ethaddr.addr, 6);
 
+	stp_doubt_check();
 	stp_best = 0xff;
 	for (stp_j = 0; stp_j < STP_ENTITIES; stp_j++) {
 		if (!stp_ent_active(stp_j))
@@ -689,6 +723,8 @@ static void stp_reselect(void)
 		if (!STP_RUNS(stp_j) || (stp_pflags[stp_j] & STP_PF_ROOTGUARD))
 			continue;
 		if (!((stp_link_now >> stp_j) & 1) || !stp_info_fresh(stp_j))
+			continue;
+		if (stp_doubt_while && stp_doubtful(stp_j))
 			continue;
 		if (!cmpBytes(stp_dbridge[stp_j].mac, uip_ethaddr.addr, 6))
 			continue;
@@ -742,6 +778,10 @@ static void stp_reselect(void)
 			}
 			continue;
 		}
+		/* What we send is better, so what was heard is void, and doesn't
+		 * come back when our own news gets worse. */
+		if (stp_j != stp_root_port)
+			stp_info_while[stp_j] = 0;
 		if (!((stp_alt >> stp_j) & 1))
 			continue;
 		stp_alt &= ~((uint16_t)1 << stp_j);
@@ -1206,8 +1246,25 @@ static void stp_ent_reset(uint8_t e) __reentrant
 }
 
 
+/* What was old has been taken back by now. The rest may be true, but has to be
+ * said again: the ports ask for it at once by claiming to be designated. */
+static void stp_doubt_over(void) __reentrant
+{
+	for (stp_i = 0; stp_i < STP_ENTITIES; stp_i++) {
+		if (!stp_info_fresh(stp_i) || !stp_doubtful(stp_i))
+			continue;
+		stp_info_while[stp_i] = 0;
+		stp_newinfo |= (uint16_t)1 << stp_i;
+	}
+	stp_reselect();
+}
+
+
 void stp_timers(void) __banked
 {
+	if (stp_doubt_while && !--stp_doubt_while)
+		stp_doubt_over();
+
 	/* Refill the per-port tx budgets once per second (tx hold count) */
 	if (++stp_sec_tick >= STP_HZ) {
 		stp_sec_tick = 0;
@@ -1424,6 +1481,7 @@ void stp_defaults(void) __banked
 	stp_seen_rstp = 0;
 	stp_agree = 0;
 	stp_synced_root = 0xff;
+	stp_doubt_while = 0;
 	stp_backup = 0;
 	stp_alt_agreed = 0;
 	stp_heard = 0;
@@ -1496,6 +1554,7 @@ void stp_setup(void) __banked
 	stp_seen_rstp = 0;
 	stp_agree = 0;
 	stp_synced_root = 0xff;
+	stp_doubt_while = 0;
 	stp_backup = 0;
 	stp_alt_agreed = 0;
 	sfr_data[0] = sfr_data[1] = sfr_data[2] = sfr_data[3] = 0;
