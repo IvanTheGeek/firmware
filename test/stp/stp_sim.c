@@ -1992,6 +1992,54 @@ static void scen_recent_root(void)
 	stp_pcost[2] = 0;
 }
 
+static void scen_shut_port_forgets(void)
+{
+	struct sim_bpdu r;
+	struct sim_bpdu tc;
+	struct sim_bpdu peer = { .port = 0, .root_prio = 0x40, .root_cost = 2000, .br_prio = 0x90, .port_id = 1 };
+
+	printf("74. a topology change clears the ports that were shut for it, too\n");
+	reset_all();
+	stp_pflags[0] &= ~STP_PF_AUTOEDGE;
+	stp_pflags[1] &= ~STP_PF_AUTOEDGE;
+	stp_pcost[8] = 2000;
+	links_set((1 << 0) | (1 << 1) | (1 << 8));
+	secs(1);
+	r = root_on(8);
+	memcpy(peer.root_mac, ROOT_MAC, 6);
+	memcpy(peer.br_mac, PEER_MAC, 6);
+	for (int i = 0; i < 18; i++) {
+		bpdu_in(&r);
+		secs(2);
+	}
+	links_set((1 << 0) | (1 << 1));
+	for (int i = 0; i < 3; i++) {
+		bpdu_in(&peer);
+		tick(STP_HZ / 2);
+	}
+	check(stp_root_port == 0 && port_state(0) == 3, "port 1 takes over as the forwarding root port");
+	memset(flush_count, 0, sizeof(flush_count));
+	links_set((1 << 0) | (1 << 1) | (1 << 8));
+	secs(1);
+	bpdu_in(&r);
+	tick(2);
+	check(stp_root_port == 8 && port_state(8) == 3, "port 9 is the root port again");
+	check_state(0, 1, "port 1, the old way, is shut");
+	check(flush_count[0] > 0, "and has no addresses left");
+	r.flags = 0x3e;
+	bpdu_in(&r);
+	tick(2);
+	check_state(1, 1, "a proposal shuts port 2");
+	memset(flush_count, 0, sizeof(flush_count));
+	tc = r;
+	tc.flags = 0x3d;
+	bpdu_in(&tc);
+	tick(2);
+	check_state(1, 1, "port 2 is still shut when the neighbour reports a change");
+	check(flush_count[1] > 0, "and has no addresses left either");
+	stp_pcost[8] = 0;
+}
+
 static void scen_recent_backup(void)
 {
 	struct sim_bpdu r;
@@ -2670,6 +2718,7 @@ int main(int argc, char **argv)
 	scen_agreement_from_alternate();
 	scen_admin_edge_link_up();
 	scen_recent_root();
+	scen_shut_port_forgets();
 	scen_recent_backup();
 	scen_short_bpdu();
 	scen_port_roles();
