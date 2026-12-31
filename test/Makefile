@@ -37,6 +37,7 @@ TESTS = $(BUILDDIR)/test_cmd_editor \
         $(BUILDDIR)/test_nic_rx \
         $(BUILDDIR)/test_lacp \
         $(BUILDDIR)/test_igmp \
+        $(BUILDDIR)/test_pins \
         $(BUILDDIR)/test_uip_split
 
 # The table tests link the register mock and one environment file; stub/
@@ -85,6 +86,10 @@ $(BUILDDIR)/test_lacp: test_lacp.c $(SRCROOT)/rtl837x_lacp.c $(SRCROOT)/timer.c 
 
 $(BUILDDIR)/test_igmp: test_igmp.c $(SRCROOT)/rtl837x_igmp.c | $(BUILDDIR)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
+
+# rtl837x_pins.c is compiled UNMODIFIED from the firmware tree.
+$(BUILDDIR)/test_pins: test_pins.c support.c hw_mock.c $(SRCROOT)/cmd_editor.c $(SRCROOT)/rtl837x_pins.c hw_mock.h | $(BUILDDIR)
+	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@ $(LDFLAGS)
 
 $(BUILDDIR)/test_uip_split: test_uip_split.c $(SRCROOT)/uip/uip-split.c | $(BUILDDIR)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
