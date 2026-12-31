@@ -2269,6 +2269,30 @@ static void scen_no_reason_to_doubt(void)
 	ways_reset();
 }
 
+static void scen_heard_news_is_void(void)
+{
+	struct sim_bpdu r;
+	struct sim_bpdu other = { .port = 0, .root_prio = 0x60, .root_cost = 4000, .br_prio = 0x70, .port_id = 1 };
+
+	printf("87. what a port heard is void once the switch has better news\n");
+	reset_all();
+	links_set((1 << 0) | (1 << 8));
+	secs(1);
+	memcpy(other.root_mac, THIRD_MAC, 6);
+	memcpy(other.br_mac, PEER_MAC, 6);
+	bpdu_in(&other);
+	check(stp_root_port == 0 && stp_info_while[0], "port 1 is the root port");
+	r = root_on(8);
+	bpdu_in(&r);
+	check(stp_root_port == 8 && stp_info_while[8], "port 9 leads to a better root");
+	check(!stp_info_while[0], "so what port 1 heard is void");
+	links_set(1 << 0);
+	secs(1);
+	check(stp_root_port == 0xff, "the cable at port 9 is pulled: this switch claims to be the root");
+	bpdu_in(&other);
+	check(stp_root_port == 0, "until port 1 hears of its root again");
+}
+
 static void scen_recent_backup(void)
 {
 	struct sim_bpdu r;
@@ -2938,6 +2962,7 @@ int main(int argc, char **argv)
 	scen_nearer_bridge_at_once();
 	scen_way_gets_longer_twice();
 	scen_no_reason_to_doubt();
+	scen_heard_news_is_void();
 	scen_recent_backup();
 	scen_short_bpdu();
 	scen_port_roles();
