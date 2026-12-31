@@ -2116,7 +2116,19 @@ static void scen_recent_root(void)
 	bpdu_in(&agree);
 	tick(2);
 	check_state(1, 3, "and an agreement opens it again");
+
+	stp_pflags[3] &= ~STP_PF_AUTOEDGE;
+	stp_pcost[3] = 1000;
+	links_set((1 << 1) | (1 << 2) | (1 << 3) | (1 << 8));
+	secs(1);
+	r3 = root_on(3);
+	bpdu_in(&r3);
+	tick(2);
+	check(stp_root_port == 3 && port_state(3) == 3, "port 4, cheaper still, is the next one and forwards");
+	check_state(2, 1, "port 3 is shut for it");
+	check_state(1, 3, "port 2 is left alone: it has been shut once and is no recent root port any more");
 	stp_pcost[2] = 0;
+	stp_pcost[3] = 0;
 }
 
 static void scen_old_root_needed(void)
