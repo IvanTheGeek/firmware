@@ -57,6 +57,7 @@ __xdata struct bridge stp_dbridge[STP_ENTITIES];
 __xdata struct bridge stp_droot[STP_ENTITIES];
 __xdata uint16_t stp_dpid[STP_ENTITIES];
 __xdata uint32_t stp_dcost[STP_ENTITIES];
+__xdata struct bridge stp_nbr[STP_ENTITIES];	/* the bridge that the last BPDU on the port came from, 0 = none since the link came */
 __xdata uint16_t stp_alt;		/* bit per port: blocked, a better bridge owns the segment */
 __xdata struct bridge stp_self;
 __xdata uint8_t  stp_j;
@@ -644,6 +645,26 @@ static void stp_doubt_check(void) __reentrant
 }
 
 
+/* Does the root that a port heard of have another priority by now? It does if it
+ * is this switch, or a neighbour that said so itself, less than max age ago.
+ * What the others say about it rests on its old news then. If it has two ports
+ * here, its last word counts. */
+static uint8_t stp_root_gone(uint8_t port) __reentrant
+{
+	if (!cmpBytes(stp_droot[port].mac, uip_ethaddr.addr, 6))
+		return 1;
+	for (stp_k = 0; stp_k < STP_ENTITIES; stp_k++) {
+		if (cmpBytes(stp_droot[port].mac, stp_nbr[stp_k].mac, 6)
+		    || !cmpBytes((__xdata uint8_t *)&stp_droot[port], (__xdata uint8_t *)&stp_nbr[stp_k], 8)
+		    || stp_bpdu_age[stp_k] >= (uint16_t)MAXAGE_S * STP_HZ)
+			continue;
+		if (cmpBytes(stp_droot[port].mac, stp_dbridge[port].mac, 6) || stp_bpdu_age[stp_k] < stp_bpdu_age[port])
+			return 1;
+	}
+	return 0;
+}
+
+
 static int8_t stp_cmp_root_path(uint8_t a, uint8_t b) __reentrant
 {
 	stp_cmp = cmpBytes((__xdata uint8_t *)&stp_droot[a], (__xdata uint8_t *)&stp_droot[b], 8);
@@ -718,6 +739,8 @@ static void stp_reselect(void)
 		if (!((stp_link_now >> stp_j) & 1) || !stp_info_fresh(stp_j))
 			continue;
 		if (stp_doubt_while && stp_doubtful(stp_j))
+			continue;
+		if (stp_root_gone(stp_j))
 			continue;
 		if (!cmpBytes(stp_dbridge[stp_j].mac, uip_ethaddr.addr, 6))
 			continue;
@@ -1131,6 +1154,7 @@ void stp_in(void) __banked
 		stp_loop_hold_peer(stp_ent_by_pnum(stp_loop_peer), port);
 		return;
 	}
+	memcpy(&stp_nbr[port], &STP_I->bridge, 8);
 
 	if ((STP_I->flags & BPDU_FLAG_TCACK) && port == stp_root_port)
 		stp_tcwhile[port] = 0;
@@ -1146,6 +1170,19 @@ void stp_in(void) __banked
 		}
 		port_timers[port] = FWD_TICKS;
 		stp_pflags[port] &= ~STP_PF_OPEREDGE;
+		return;
+	}
+
+	/* What a bridge said as the designated one is void once its port there
+	 * isn't that any more. The same BPDU can have an agreement, which was
+	 * meant for something older: ask for a new one. */
+	if (stp_info_while[port] && STP_I->bpdu_type == BPDU_TYPE_RST
+	    && (STP_I->flags & BPDU_ROLE_MASK) != BPDU_ROLE_DESIGNATED
+	    && !cmpBytes(STP_I->bridge.mac, stp_dbridge[port].mac, 6)
+	    && STP_I->port_id == (uint8_t)stp_dpid[port]) {
+		stp_info_while[port] = 0;
+		stp_reselect();
+		stp_newinfo |= (uint16_t)1 << port;
 		return;
 	}
 
@@ -1216,6 +1253,7 @@ static void stp_ent_reset(uint8_t e) __reentrant
 	stp_link_prev = (stp_link_prev & ~stp_ent_bit) | (stp_link_now & stp_ent_bit);
 	stp_pflags[e] &= ~STP_PF_OPEREDGE;
 	stp_loop_held[e] = 0;
+	memset(&stp_nbr[e], 0, 8);
 	stp_bpdu_age[e] = 0;
 	stp_tx_budget[e] = stp_txhold;
 	stp_info_while[e] = 0;
@@ -1332,6 +1370,7 @@ void stp_timers(void) __banked
 					stp_backup &= ~((uint16_t)1 << stp_i);
 					stp_alt_agreed &= ~((uint16_t)1 << stp_i);
 					stp_heard &= ~((uint16_t)1 << stp_i);
+					memset(&stp_nbr[stp_i], 0, 8);
 					stp_alt &= ~((uint16_t)1 << stp_i);
 					print_string("STP: link down, port blocking ");
 					print_port_nl(stp_i);
