@@ -3564,6 +3564,143 @@ static void scen_linkdown_stays_discarding(void)
 	check_state(0, 3, "port forwards after link comes up");
 }
 
+extern uint16_t stp_sec_tick;
+
+/* The next check of the links that comes by itself is a second away */
+static void just_after_a_check(void)
+{
+	do
+		tick(1);
+	while (stp_sec_tick);
+}
+
+static void scen_link_reported(void)
+{
+	struct sim_bpdu r;
+	int n;
+
+	printf("93. a change of links that the switch reports is seen with the next tick\n");
+	reset_all();
+	links_set((1 << 0) | (1 << 8));
+	secs(5);
+	check_state(0, 3, "port 1 forwards");
+	just_after_a_check();
+	links_set(1 << 8);
+	stp_link_change(0);
+	tick(STP_HZ - 1);
+	check_state(0, 3, "a pulled cable that isn't reported waits for the check once a second");
+	tick(1);
+	check_state(0, 1, "but no longer");
+	links_set((1 << 0) | (1 << 8));
+	secs(5);
+	just_after_a_check();
+	n = flush_count[0];
+	links_set(1 << 8);
+	stp_link_change(1 << 0);
+	check_state(0, 3, "the report of a pulled cable alone changes nothing");
+	tick(1);
+	check_state(0, 1, "the next tick shuts the port");
+	check(flush_count[0] > n, "and flushes its addresses");
+	n = tx_frames[0];
+	links_set((1 << 0) | (1 << 8));
+	stp_link_change(1 << 0);
+	tick(1);
+	check(tx_frames[0] == n + 1 && (last_tx[0].flags & 0x0e) == 0x0e, "a cable that is put in gets a BPDU with the next tick");
+	check_state(0, 1, "and its port starts out shut");
+	secs(5);
+	check_state(0, 3, "until nobody has answered for three seconds");
+
+	r = root_on(8);
+	bpdu_in(&r);
+	check(stp_root_port == 8, "port 9 leads to the root");
+	just_after_a_check();
+	links_set(1 << 0);
+	stp_link_change(1 << 8);
+	tick(1);
+	check(stp_root_port == 0xff, "without its cable it doesn't, a tick later");
+}
+
+static void scen_link_bounced(void)
+{
+	struct sim_bpdu r;
+	int n;
+
+	printf("94. a cable that was out for a moment can lead somewhere else now: its port starts anew\n");
+	reset_all();
+	links_set((1 << 0) | (1 << 1) | (1 << 8));
+	secs(5);
+	just_after_a_check();
+	n = flush_count[0];
+	links_set((1 << 1) | (1 << 8));
+	stp_link_change(1 << 0);
+	links_set((1 << 0) | (1 << 1) | (1 << 8));
+	stp_link_change(1 << 0);
+	tick(1);
+	check_state(0, 1, "the port with that cable is shut");
+	check(flush_count[0] > n, "and forgets what it learned");
+	check((last_tx[0].flags & 0x0e) == 0x0e, "and asks who is there");
+	check_state(1, 3, "another one goes on");
+	secs(2);
+	check_state(0, 1, "it isn't taken for an edge port before three seconds are over");
+	secs(3);
+	check_state(0, 3, "but then");
+
+	r = root_on(8);
+	bpdu_in(&r);
+	just_after_a_check();
+	stp_link_change(1 << 8);
+	tick(1);
+	check(stp_root_port == 0xff, "a root port isn't one any more");
+	bpdu_in(&r);
+	check(stp_root_port == 8, "until it hears of the root again");
+
+	sim_cmd("stp port 2 off");
+	n = flush_count[1];
+	stp_link_change(1 << 1);
+	tick(1);
+	check_state(1, 3, "a port without spanning tree goes on");
+	sim_cmd("stp port 2 on");
+
+	secs(5);
+	stp_link_change(1 << 0);
+	stp_link_change(1 << 1);
+	tick(1);
+	check(port_state(0) == 1 && port_state(1) == 1, "two reports before the next tick both count");
+
+	secs(5);
+	stp_link_change(1 << 0);
+	stp_setup();
+	n = flush_count[0];
+	tick(1);
+	check(flush_count[0] == n, "what was reported before spanning tree started doesn't");
+}
+
+static void scen_link_group(void)
+{
+	printf("95. a group goes on when one of its cables was out for a moment, but not when all were\n");
+	reset_all();
+	links_set((1 << 1) | (1 << 2));
+	sim_lag[0] = (1 << 1) | (1 << 2);
+	secs(6);
+	check(port_state(1) == 3 && port_state(2) == 3, "both members forward");
+	just_after_a_check();
+	stp_link_change(1 << 1);
+	tick(1);
+	check(port_state(1) == 3 && port_state(2) == 3, "one cable was out: they still do");
+	stp_link_change((1 << 1) | (1 << 2));
+	tick(1);
+	check(port_state(1) == 1 && port_state(2) == 1, "both were: the group starts anew");
+	secs(5);
+	links_set(1 << 2);
+	stp_link_change(1 << 1);
+	tick(1);
+	check(port_state(2) == 3, "one goes for good: the other carries the group");
+	stp_link_change(1 << 2);
+	tick(1);
+	check(port_state(2) == 1, "and if that one was out, the group was");
+	memset(sim_lag, 0, sizeof(sim_lag));
+}
+
 int main(int argc, char **argv)
 {
 	verbose = argc > 1 && argv[1][0] == '-' ? (argv[1][1] == 'd' ? 2 : 1) : 0;
@@ -3660,6 +3797,9 @@ int main(int argc, char **argv)
 	scen_port_id_panel();
 	scen_cli_typo_keeps_setting();
 	scen_linkdown_stays_discarding();
+	scen_link_reported();
+	scen_link_bounced();
+	scen_link_group();
 	if (failures) {
 		printf("\n%d check(s) failed\n", failures);
 		return 1;

@@ -1266,6 +1266,8 @@ void idle(void)
 		check_links();
 		if (lacpEnabled)
 			lacp_link_change(link_changed);
+		if (stp_enabled)
+			stp_link_change(link_changed);
 	}
 	health_phase(HEALTH_PH_LINK);
 	if (rx_irq) {
