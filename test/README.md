@@ -50,6 +50,9 @@ fires — so it drops straight into CI.
 | `test_httpd_tx` | `httpd/httpd.c` + `uip/uip.c` | a GET of a static file against a client that moves its receive window: ACK accounting, continuation chunks out of flash, retransmission |
 | `test_lacp` | `rtl837x_lacp.c` | state machines against a simulated 802.3ad partner: convergence, mis-cabling, expiry, re-election, two groups, delivery by trap |
 
+`test_check_device_docs.py` is not for the firmware: it runs `tools/check_device_docs.py`, which checks the pages about
+boards, on a small tree of its own.
+
 ## Adding a test for another module
 1. Write `test_<module>.c` with `main()` driving the module's entry points and
    `CHECK(cond, msg)` assertions.

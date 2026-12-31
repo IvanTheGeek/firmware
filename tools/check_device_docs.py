@@ -37,14 +37,10 @@ the waiver file lists.
 Run it from the repository root.
 """
 import argparse
+import json
 import os
 import re
 import sys
-
-if __package__:
-    from .machine_config import MachineConfigError, load_machine_configs
-else:
-    from machine_config import MachineConfigError, load_machine_configs
 
 ALLOWED_EXT_SUFFIXES = {'POE', 'VLANSW', 'UNMANAGED', '1S1C', '2C', '1C'}
 # MACHINE_CHIPSET is compared with the numeric RTL837x macros of machine.h, so
@@ -192,6 +188,23 @@ def waiver_matches(waived, finding):
     """Is this finding's message one of the lines the waiver file lists?"""
     severity, _check, message, _scope = finding
     return severity != INFO and message.strip() in waived
+
+
+class MachineConfigError(Exception):
+    pass
+
+
+def load_machine_configs(path):
+    """The rows of machines.json by their machine name, which the Makefile picks one from with jq."""
+    try:
+        with open(path, encoding='utf-8') as fh:
+            rows = json.load(fh)
+        configs = {row['machine']: row for row in rows}
+    except (ValueError, KeyError, TypeError) as exc:
+        raise MachineConfigError('%s: %s' % (type(exc).__name__, exc)) from exc
+    if len(configs) != len(rows):
+        raise MachineConfigError('a machine name stands there twice')
+    return configs
 
 
 class Checker:
@@ -397,7 +410,7 @@ class Checker:
 
     # -- doc contents -----------------------------------------------------
     def doc_machine_targets(self, text):
-        return re.findall(r'MACHINE=(?:MACHINE_)?([A-Za-z0-9_]+)', text)
+        return re.findall(r'MACHINE=(?:MACHINE_)?([A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*)', text)
 
     def check_docs(self):
         for doc, rel in self.docs.items():
