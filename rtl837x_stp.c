@@ -500,11 +500,13 @@ static void stp_forget(uint8_t e) __reentrant
 
 static void stp_new_tc_while(uint8_t port) __reentrant
 {
+	/* Also while the port still tells of the last change: the next regular
+	 * BPDU may come after tcWhile, and then nobody would hear of this one. */
+	stp_newinfo |= (uint16_t)1 << port;
 	if (stp_tcwhile[port])
 		return;
 	stp_tcwhile[port] = SEND_RSTP(port) ? ((uint16_t)stp_hello_s + 1) * STP_HZ
 				     : (uint16_t)MAXAGE_S * STP_HZ + FWD_TICKS;
-	stp_newinfo |= (uint16_t)1 << port;
 }
 
 
@@ -519,10 +521,11 @@ static uint8_t stp_tc_prop(uint8_t from) __reentrant
 		/* A port that was shut for this change still has the addresses
 		 * that it learned while it was open. */
 		stp_forget(stp_k);
-		if (stp_state_get(stp_k) != STP_FORWARDING || stp_tcwhile[stp_k])
+		if (stp_state_get(stp_k) != STP_FORWARDING)
 			continue;
+		if (!stp_tcwhile[stp_k])
+			stp_armed = 1;
 		stp_new_tc_while(stp_k);
-		stp_armed = 1;
 	}
 	return stp_armed;
 }
@@ -1287,7 +1290,8 @@ void stp_timers(void) __banked
 			stp_bpdu_age[stp_i]++;
 		if (stp_info_while[stp_i] && !--stp_info_while[stp_i])
 			stp_reselect_due = 1;
-		if (stp_tcwhile[stp_i])
+		/* Stands still while the tx hold count keeps the news back. */
+		if (stp_tcwhile[stp_i] && !((stp_newinfo >> stp_i) & 1))
 			stp_tcwhile[stp_i]--;
 		if (stp_i == stp_root_port)
 			stp_rrwhile[stp_i] = FWD_TICKS;
