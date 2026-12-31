@@ -1612,6 +1612,38 @@ static void scen_changed_news_syncs_again(void)
 	check_state(1, 1, "one with a shorter way puts it back to discarding, too");
 }
 
+static void scen_agreement_to_older_news(void)
+{
+	struct sim_bpdu prop;
+	struct sim_bpdu agree = {
+		.port = 1, .root_prio = 0x40, .root_cost = 22000, .br_prio = 0x80, .port_id = 3, .flags = 0x78
+	};
+
+	printf("76. an agreement to better news than ours opens no port\n");
+	reset_all();
+	stp_pflags[1] &= ~STP_PF_AUTOEDGE;
+	links_set((1 << 1) | (1 << 8));
+	secs(1);
+	prop = root_on(8);
+	prop.flags = 0x3e;
+	bpdu_in(&prop);
+	tick(2);
+	check(root_bridge_cost == 20000 && port_state(1) == 1, "port 2 proposes with 20000 to the root");
+	prop.root_cost = 40000;
+	bpdu_in(&prop);
+	tick(2);
+	check(root_bridge_cost == 60000 && port_state(1) == 1, "and then with 60000");
+	memcpy(agree.root_mac, ROOT_MAC, 6);
+	memcpy(agree.br_mac, PEER_MAC, 6);
+	bpdu_in(&agree);
+	tick(2);
+	check_state(1, 1, "the agreement to the 20000 comes too late and opens nothing");
+	agree.root_cost = 62000;
+	bpdu_in(&agree);
+	tick(2);
+	check_state(1, 3, "the one to the 60000 opens it");
+}
+
 static void scen_dispute(void)
 {
 	struct sim_bpdu r;
@@ -2746,6 +2778,7 @@ int main(int argc, char **argv)
 	scen_agreement_other_root();
 	scen_repeated_proposal();
 	scen_changed_news_syncs_again();
+	scen_agreement_to_older_news();
 	scen_dispute();
 	scen_learning_state();
 	scen_reply_to_inferior();
