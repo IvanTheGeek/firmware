@@ -145,7 +145,8 @@ RST BPDU after the migrate time switches it back, and so does a link that
 comes up again or `do stp.port.N.mcheck`. Any worse information heard on a designated port, disputed or
 not, is answered with a BPDU at once instead of at the next hello, so the
 other bridge learns sooner that it is not the designated one. Information heard on a port stays
-valid for three of the sender's hello times; a BPDU whose message age has
+valid for three of the sender's hello times, or until the switch has better
+information itself; a BPDU whose message age has
 reached its max age is not used at all. When the root port's information
 expires the switch moves to the next best port, or reclaims the root role if
 there is none.

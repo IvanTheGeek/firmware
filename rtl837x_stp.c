@@ -769,6 +769,10 @@ static void stp_reselect(void)
 			}
 			continue;
 		}
+		/* What we send is better, so what was heard is void, and doesn't
+		 * come back when our own news gets worse. */
+		if (stp_j != stp_root_port)
+			stp_info_while[stp_j] = 0;
 		if (!((stp_alt >> stp_j) & 1))
 			continue;
 		stp_alt &= ~((uint16_t)1 << stp_j);
