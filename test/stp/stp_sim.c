@@ -1618,7 +1618,11 @@ static void scen_changed_news_syncs_again(void)
 	bpdu_in(&prop);
 	check_state(1, 1, "a proposal with a longer way to the root puts it back to discarding");
 	tick(2);
-	check((last_tx[8].flags & 0x40) != 0, "and then the root port agrees");
+	check((last_tx[8].flags & 0x40) != 0, "and then port 9 agrees");
+	tick(STP_HZ / 2);
+	bpdu_in(&prop);
+	tick(2);
+	check(stp_root_port == 8 && root_bridge_cost == 60000, "half a second later the longer way counts");
 	agree.root_cost = 62000;
 	bpdu_in(&agree);
 	tick(2);
@@ -1651,6 +1655,8 @@ static void scen_agreement_to_older_news(void)
 	tick(2);
 	check(root_bridge_cost == 20000 && port_state(1) == 1, "port 2 proposes with 20000 to the root");
 	prop.root_cost = 40000;
+	bpdu_in(&prop);
+	tick(STP_HZ / 2);
 	bpdu_in(&prop);
 	tick(2);
 	check(root_bridge_cost == 60000 && port_state(1) == 1, "and then with 60000");
@@ -1831,28 +1837,34 @@ static void scen_news_at_once(void)
 	r.root_cost = 40000;
 	bpdu_in(&r);
 	tick(1);
-	check(tx_frames[1] == n + 1 && swap32(last_tx[1].root_path_cost) == 60000, "a longer way goes out with the next tick");
+	check(tx_frames[1] == n + 1 && !memcmp(last_tx[1].root.mac, uip_ethaddr.addr, 6),
+	      "a longer way doesn't count yet: this switch claims to be the root with the next tick");
+	tick(STP_HZ / 2);
+	check(tx_frames[1] == n + 1 && tx_frames[8] == m + 1, "only port 9 asks half a second later");
+	bpdu_in(&r);
+	tick(1);
+	check(tx_frames[1] == n + 2 && swap32(last_tx[1].root_path_cost) == 60000, "once the longer way counts, it goes out with the next tick");
 	bpdu_in(&r);
 	tick(STP_HZ);
-	check(tx_frames[1] == n + 1, "the same news once more does not");
+	check(tx_frames[1] == n + 2, "the same news once more does not");
 	r.root_cost = 0;
 	bpdu_in(&r);
 	tick(1);
-	check(tx_frames[1] == n + 2 && swap32(last_tx[1].root_path_cost) == 20000, "a shorter way does");
+	check(tx_frames[1] == n + 3 && swap32(last_tx[1].root_path_cost) == 20000, "a shorter way does");
 	r.root_prio = 0x30;
 	bpdu_in(&r);
 	tick(1);
-	check(tx_frames[1] == n + 3 && last_tx[1].root.prio == 0x30, "and so does another root");
-	check(tx_frames[8] == m, "the root port says nothing of it");
+	check(tx_frames[1] == n + 4 && last_tx[1].root.prio == 0x30, "and so does another root");
+	check((last_tx[8].flags & 0x0d) == 0x09, "port 9 has only reported a topology change, as the root port");
 	links_set(1 << 1);
 	for (guard = 0; stp_root_port != 0xff && guard < 2 * STP_HZ; guard++)
 		tick(1);
 	tick(1);
-	check(tx_frames[1] == n + 4 && !memcmp(last_tx[1].root.mac, uip_ethaddr.addr, 6), "once the root is gone, this switch claims to be it at once");
+	check(tx_frames[1] == n + 5 && !memcmp(last_tx[1].root.mac, uip_ethaddr.addr, 6), "once the root is gone, this switch claims to be it at once");
 	stp_prio = 0x40;
 	stp_prio_apply();
 	tick(1);
-	check(tx_frames[1] == n + 5 && last_tx[1].root.prio == 0x40, "and says at once when its own priority changes");
+	check(tx_frames[1] == n + 6 && last_tx[1].root.prio == 0x40, "and says at once when its own priority changes");
 }
 
 static void scen_backup_role(void)
@@ -2303,6 +2315,246 @@ static void scen_shut_port_forgets(void)
 	check_state(1, 1, "port 2 is still shut when the neighbour reports a change");
 	check(flush_count[1] > 0, "and has no addresses left either");
 	stp_pcost[8] = 0;
+}
+
+/* Port 9 leads to the root with 6000, over a bridge that is at 4000. Ports 2 and
+ * 3 hear from a bridge with a longer way: at 5999 and 6000, and the cost of their
+ * links makes port 3 the better one of the two. */
+static void three_ways(struct sim_bpdu *up, struct sim_bpdu *nearer, struct sim_bpdu *as_far)
+{
+	struct sim_bpdu b = { .port = 8, .root_prio = 0x40, .root_cost = 4000, .br_prio = 0x80, .port_id = 2 };
+
+	reset_all();
+	stp_pcost[1] = 50000;
+	stp_pcost[2] = 40000;
+	stp_pcost[8] = 2000;
+	links_set((1 << 1) | (1 << 2) | (1 << 8));
+	secs(1);
+	memcpy(b.root_mac, ROOT_MAC, 6);
+	memcpy(b.br_mac, THIRD_MAC, 6);
+	*up = b;
+	b.port = 1;
+	b.root_cost = 5999;
+	memcpy(b.br_mac, PEER_MAC, 6);
+	*nearer = b;
+	b.port = 2;
+	b.root_cost = 6000;
+	b.port_id = 3;
+	*as_far = b;
+	for (int i = 0; i < 12; i++) {
+		bpdu_in(up);
+		bpdu_in(as_far);
+		secs(2);
+	}
+	check(stp_root_port == 8 && root_bridge_cost == 6000, "port 9 is the root port, with 6000 to the root");
+	tick(3);
+}
+
+static void ways_reset(void)
+{
+	stp_pcost[1] = stp_pcost[2] = stp_pcost[8] = 0;
+}
+
+static void scen_old_news_of_a_lost_root(void)
+{
+	struct sim_bpdu r;
+	struct sim_bpdu worse;
+	struct sim_bpdu old;
+	struct sim_bpdu other;
+	int n;
+
+	printf("82. old news of a root that was just lost is not taken up\n");
+	ring_with_uplink_on_9(&r, &old);
+	check(stp_root_port == 8 && old.root_cost == root_bridge_cost, "port 1 hears from a bridge that is as far from the root");
+	worse = r;
+	worse.root_prio = worse.br_prio = 0x90;
+	bpdu_in(&worse);
+	check(stp_root_port == 0xff, "the root gets a worse priority: this switch claims to be the root now");
+	bpdu_in(&old);
+	check(stp_root_port == 0xff, "old news that comes a moment later doesn't count");
+	n = tx_frames[0];
+	tick(STP_HZ / 2 - 1);
+	check(stp_root_port == 0xff && tx_frames[0] == n, "so it stays for half a second");
+	tick(1);
+	check(tx_frames[0] == n + 1 && !memcmp(last_tx[0].root.mac, uip_ethaddr.addr, 6), "then port 1 says that this switch is the root");
+	check(stp_root_port == 0xff, "and what it heard is forgotten");
+	bpdu_in(&old);
+	check(stp_root_port == 0 && root_bridge.prio == 0x40, "if the other bridge says it again, it counts");
+
+	ring_with_uplink_on_9(&r, &old);
+	other = old;
+	other.root_prio = 0x50;
+	other.root_cost = 90000;
+	bpdu_in(&worse);
+	bpdu_in(&other);
+	check(stp_root_port == 0 && root_bridge.prio == 0x50, "news of another root counts at once");
+
+	ring_with_uplink_on_9(&r, &old);
+	bpdu_in(&worse);
+	check(stp_root_port == 0xff, "old news doesn't count once more");
+	stp_setup();
+	bpdu_in(&old);
+	check(stp_root_port == 0, "but it does once spanning tree has started anew");
+	stp_pcost[8] = 0;
+}
+
+static void scen_longer_way_to_the_root(void)
+{
+	struct sim_bpdu up;
+	struct sim_bpdu nearer;
+	struct sim_bpdu as_far;
+	int n;
+
+	printf("83. when the way to the root gets longer, a bridge that was not nearer to it is asked again first\n");
+	three_ways(&up, &nearer, &as_far);
+	up.root_cost = 90000;
+	bpdu_in(&up);
+	check(stp_root_port == 0xff, "neither the longer way counts now nor the one at port 3");
+	n = tx_frames[8];
+	tick(STP_HZ / 2);
+	check(tx_frames[8] == n + 1, "after half a second port 9 asks");
+	bpdu_in(&up);
+	check(stp_root_port == 8 && root_bridge_cost == 92000, "and the answer counts");
+	bpdu_in(&as_far);
+	check(stp_root_port == 2 && root_bridge_cost == 46000, "and so does port 3's, the shorter way");
+	ways_reset();
+}
+
+static void scen_nearer_bridge_at_once(void)
+{
+	struct sim_bpdu up;
+	struct sim_bpdu nearer;
+	struct sim_bpdu as_far;
+	int n;
+
+	printf("84. a bridge that was nearer to the root is followed at once\n");
+	three_ways(&up, &nearer, &as_far);
+	bpdu_in(&nearer);
+	up.root_cost = 90000;
+	bpdu_in(&up);
+	check(stp_root_port == 1 && root_bridge_cost == 55999, "port 2 takes over");
+	check_state(1, 3, "and forwards");
+	n = tx_frames[2];
+	tick(STP_HZ / 2);
+	check(stp_root_port == 1 && tx_frames[2] == n + 1, "after half a second port 3 asks");
+	bpdu_in(&as_far);
+	check(stp_root_port == 2 && root_bridge_cost == 46000, "and takes over with the answer");
+	ways_reset();
+}
+
+static void scen_way_gets_longer_twice(void)
+{
+	struct sim_bpdu up;
+	struct sim_bpdu nearer;
+	struct sim_bpdu as_far;
+	int n;
+
+	printf("85. when the way gets longer twice, the shortest one counts, and the time starts again\n");
+	three_ways(&up, &nearer, &as_far);
+	bpdu_in(&nearer);
+	up.root_cost = 90000;
+	bpdu_in(&up);
+	check(stp_root_port == 1, "port 2 takes over");
+	tick(STP_HZ / 4);
+	nearer.root_cost = 7000;
+	bpdu_in(&nearer);
+	check(stp_root_port == 0xff, "at 7000 its bridge isn't nearer than the 6000 that we had, only than the 55999");
+	n = tx_frames[1];
+	tick(STP_HZ / 2 - 1);
+	check(stp_root_port == 0xff && tx_frames[1] == n, "half a second starts again");
+	tick(1);
+	check(tx_frames[1] == n + 1, "and then port 2 asks");
+
+	three_ways(&up, &nearer, &as_far);
+	up.root_cost = 90000;
+	bpdu_in(&up);
+	up.root_cost = 1000;
+	bpdu_in(&up);
+	check(stp_root_port == 8 && root_bridge_cost == 3000, "port 9 has a way again, a shorter one");
+	up.root_cost = 90000;
+	bpdu_in(&up);
+	nearer.root_cost = 5000;
+	bpdu_in(&nearer);
+	check(stp_root_port == 0xff, "when that goes, too, 5000 isn't nearer than its 3000, only than the 6000 before");
+
+	three_ways(&up, &nearer, &as_far);
+	up.root_prio = 0x90;
+	bpdu_in(&up);
+	nearer.root_prio = 0x50;
+	nearer.root_cost = 3000;
+	bpdu_in(&nearer);
+	as_far.root_prio = 0x50;
+	as_far.root_cost = 60000;
+	bpdu_in(&as_far);
+	check(stp_root_port == 1 && root_bridge.prio == 0x50, "another root takes over");
+	nearer.root_cost = 70000;
+	bpdu_in(&nearer);
+	check(stp_root_port == 0xff, "and when its way gets longer, too, it is news of that one that doesn't count");
+	ways_reset();
+}
+
+static void scen_no_reason_to_doubt(void)
+{
+	struct sim_bpdu r;
+	struct sim_bpdu peer;
+	struct sim_bpdu up;
+	struct sim_bpdu nearer;
+	struct sim_bpdu as_far;
+	int guard = 0;
+	int n;
+
+	printf("86. a cable that is pulled is no reason to doubt what the others say, nor is better news\n");
+	ring_with_uplink_on_9(&r, &peer);
+	stp_pcost[8] = 0;
+	sim_speed[8] = 4;
+	secs(1);
+	bpdu_in(&r);
+	bpdu_in(&peer);
+	check(stp_root_port == 8 && root_bridge_cost == 2000, "port 9 is a 10G root port");
+	links_set(1 << 0);
+	sim_speed[8] = 0;
+	while (stp_root_port == 8 && guard++ < 2 * STP_HZ)
+		tick(1);
+	check(stp_root_port == 0, "port 1 takes over with what it heard before");
+	check_state(0, 3, "and forwards");
+	for (int shorter = 0; shorter < 2; shorter++) {
+		three_ways(&up, &nearer, &as_far);
+		if (shorter)
+			up.root_cost = 1000;
+		else
+			up.root_prio = 0x30;
+		bpdu_in(&up);
+		check(stp_root_port == 8, shorter ? "port 9 has a shorter way to the root" : "port 9 leads to a better root");
+		tick(2);
+		n = tx_frames[2];
+		tick(STP_HZ / 2);
+		check(tx_frames[2] == n, "port 3 has nothing to ask half a second later");
+	}
+	ways_reset();
+}
+
+static void scen_heard_news_is_void(void)
+{
+	struct sim_bpdu r;
+	struct sim_bpdu other = { .port = 0, .root_prio = 0x60, .root_cost = 4000, .br_prio = 0x70, .port_id = 1 };
+
+	printf("87. what a port heard is void once the switch has better news\n");
+	reset_all();
+	links_set((1 << 0) | (1 << 8));
+	secs(1);
+	memcpy(other.root_mac, THIRD_MAC, 6);
+	memcpy(other.br_mac, PEER_MAC, 6);
+	bpdu_in(&other);
+	check(stp_root_port == 0 && stp_info_while[0], "port 1 is the root port");
+	r = root_on(8);
+	bpdu_in(&r);
+	check(stp_root_port == 8 && stp_info_while[8], "port 9 leads to a better root");
+	check(!stp_info_while[0], "so what port 1 heard is void");
+	links_set(1 << 0);
+	secs(1);
+	check(stp_root_port == 0xff, "the cable at port 9 is pulled: this switch claims to be the root");
+	bpdu_in(&other);
+	check(stp_root_port == 0, "until port 1 hears of its root again");
 }
 
 static void scen_recent_backup(void)
@@ -3061,6 +3313,12 @@ int main(int argc, char **argv)
 	scen_shut_port_forgets();
 	scen_root_for_a_moment();
 	scen_old_root_needed();
+	scen_old_news_of_a_lost_root();
+	scen_longer_way_to_the_root();
+	scen_nearer_bridge_at_once();
+	scen_way_gets_longer_twice();
+	scen_no_reason_to_doubt();
+	scen_heard_news_is_void();
 	scen_recent_backup();
 	scen_short_bpdu();
 	scen_port_roles();
