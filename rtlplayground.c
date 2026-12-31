@@ -1179,6 +1179,8 @@ void link_service(void)
 	check_links();
 	if (lacpEnabled)
 		lacp_link_change(link_changed);
+	if (stp_enabled)
+		stp_link_change(link_changed);
 }
 
 /* RX: up to RX_BUDGET frames; 1 if more are waiting, else EX1 re-armed */

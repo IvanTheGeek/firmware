@@ -130,6 +130,11 @@ port stays closed, even to an agreement, until that forward delay is over.
 A new root port that was a backup port within the last two hello times does
 not take the fast path and waits for its timers.
 
+The switch sees within a fiftieth of a second that a cable was pulled or put in.
+A cable that was out for a moment only can lead somewhere else now, so its port
+starts anew, too. Once a second the switch looks at all links, whatever was
+reported.
+
 A designated port that hears worse information from a bridge that still
 claims to be designated and learning or forwarding on the same link has a
 dispute: usually one direction of the link is lost and the other bridge does
@@ -257,7 +262,7 @@ set stp.lag.1.cost 10000    # the group decides, not its members
 LAGs are configured as `lag.L`. A member's own `stp.port.N` is kept and has no
 effect while the port is in the LAG; it applies again when the port leaves.
 Membership is read from the
-aggregation registers once a second, so a group changing under LACP is picked
+aggregation registers once a second and when a link changes, so a group changing under LACP is picked
 up without any coordination between the two; a port that joins or leaves a
 group, and the group itself, start over from discarding. The automatic path
 cost of a group is the one of its lowest member that has a link.

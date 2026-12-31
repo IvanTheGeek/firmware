@@ -93,6 +93,9 @@ __xdata uint32_t stp_cnt[STP_CNT_N][STP_ENTITIES];	/* per-port counters, first i
 __xdata uint16_t stp_sec_tick;		/* 1 s window for the tx budget */
 __xdata uint16_t stp_link_prev;		/* carrier bitmap as of the last check */
 __xdata uint16_t stp_link_now;
+__xdata uint16_t stp_link_changed;	/* physical ports whose link changed since the last check, as the switch reports it */
+__xdata uint16_t stp_link_back;		/* ports that were down in between and are up again */
+__xdata uint8_t stp_link_due;
 
 __xdata uint8_t  stp_scratch;
 __xdata uint8_t  stp_tx_flags_extra;	/* one-shot flags OR-ed into the next BPDU (TCA) */
@@ -1153,6 +1156,31 @@ static void stp_links_read(void) __reentrant
 }
 
 
+/* The switch reports a change of links. The next tick looks at them, and doesn't
+ * wait for the check once a second. */
+void stp_link_change(uint16_t changed) __banked
+{
+	stp_link_changed |= changed;
+	if (changed)
+		stp_link_due = 1;
+}
+
+
+/* A port that is up as it was at the last check, but whose link changed, was
+ * down in between, and its cable may lead somewhere else now. So it goes down
+ * first. A group was down if every member that has a link was. */
+static void stp_links_bounced(void) __reentrant
+{
+	stp_link_back = 0;
+	for (stp_k = 0; stp_k < STP_ENTITIES; stp_k++)
+		if ((((stp_link_now & stp_link_prev) >> stp_k) & 1)
+		    && !(stp_members(stp_k) & stp_link_phys & ~stp_link_changed))
+			stp_link_back |= (uint16_t)1 << stp_k;
+	stp_link_changed = 0;
+	stp_link_now &= ~stp_link_back;
+}
+
+
 static void stp_ent_reset(uint8_t e) __reentrant
 {
 	stp_ent_bit = (uint16_t)1 << e;
@@ -1205,13 +1233,18 @@ void stp_timers(void) __banked
 		for (stp_i = 0; stp_i < STP_ENTITIES; stp_i++)
 			stp_tx_budget[stp_i] = stp_txhold;
 		stp_tc_clock();
+		stp_link_due = 1;
+	}
 
+	if (stp_link_due) {
+		stp_link_due = 0;
 		/* Link supervision. Without this the state machine never learns
 		 * that a port lost carrier: it keeps the port in forwarding, keeps
 		 * announcing on it, and never flushes what was learned behind it -
 		 * yet losing a link is the most ordinary topology change there is.
-		 * Once per second is soon enough, and it keeps register reads out
-		 * of the 50 Hz tick. */
+		 * The switch reports a change. Once per second the links are read
+		 * without that, too: soon enough for a report that didn't come, and
+		 * it keeps register reads out of the 50 Hz tick. */
 		reg_read_m(RTL837X_REG_LINKS);
 		for (stp_i = MACHINE_MIN_PORT; stp_i <= MACHINE_MAX_PORT; stp_i++) {
 			if (stp_i == 8)
@@ -1229,7 +1262,8 @@ void stp_timers(void) __banked
 			stp_map_changed = 0;
 		}
 
-		if (stp_link_now != stp_link_prev) {
+		stp_links_bounced();
+		while (stp_link_now != stp_link_prev) {
 			for (stp_i = 0; stp_i < STP_ENTITIES; stp_i++) {
 				if (!stp_ent_active(stp_i))
 					continue;
@@ -1273,6 +1307,8 @@ void stp_timers(void) __banked
 				}
 			}
 			stp_link_prev = stp_link_now;
+			stp_link_now |= stp_link_back;
+			stp_link_back = 0;
 		}
 		stp_reselect();
 	}
@@ -1500,6 +1536,7 @@ void stp_setup(void) __banked
 	stp_lag_map();
 	stp_links_read();
 	stp_link_prev = stp_link_now;
+	stp_link_changed = 0;
 	stp_map_changed = 0;
 	for (stp_i = 0; stp_i < STP_ENTITIES; stp_i++)
 		stp_ent_reset(stp_i);
