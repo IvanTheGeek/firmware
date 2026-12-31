@@ -119,12 +119,12 @@ does was meant for an earlier BPDU of this switch.
 A new root port forwards at once, after every port that was root within
 the last forward delay has been put back to discarding. Such a port forwards
 again as soon as the bridge on the other side agrees. That relies on every
-bridge of a ring putting its ports back as described above. One with a firmware
-from before that agrees to changed news with its other ports open, and when the
-ring loses its root it can then loop for half a minute. So update all switches
-of a ring together. Switches of other makers can do the same: the bridges of
-Open vSwitch do, and a ring with one of them can loop for some seconds when its
-root goes.
+bridge of a ring putting its other ports back as described above before it
+agrees. Some agree with these ports open: the bridges of Open vSwitch, and
+switches with a firmware from before that. In a ring with one of them a change
+can still bring a loop of a few seconds, mostly a priority that is set by hand.
+It is not the rule, because this switch does not follow old news of a lost root,
+as described below.
 A new root port that was a backup port within the last two hello times does
 not take the fast path and waits for its timers.
 
