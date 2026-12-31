@@ -24,6 +24,8 @@ there. Once RTLPlayground takes one, it comes back with their `main`, and its li
 | The serial console holds 127 characters that come in while a command runs, where it held 16. A character that finds no room is dropped, where it was written over one that waited | a few commands pasted into the serial console at once are all run as they were typed. A whole config still needs a pause after each line | `serial-paste-ring` | |
 | The `l2` command, the list of learned addresses, ends when it has been through the table once. Before, it waited for the first address of the list to come up again | the switch no longer stops answering, its web page too, when that address goes while the list is printed | `l2-list-end` | |
 | A module whose speed the firmware doesn't know, such as one for Fibre Channel, switches its own port off and nothing else. Before, it could switch the other SFP port off as well, until that port's module was plugged in again | the other port keeps its link. The odd module's own port still takes a speed set by hand, such as `sfp 5 10g` | `sfp-unknown-rate` | |
+| Pin 10 of the chip is a plain pin when a board's file names it as a port's signal line. Before, it stayed the light of a port | on a board like that, 2G5F4-10G2 V1.01, the port's details tell of the signal, not of a light. Not tried on one | `gpio10-mux` | |
+| The Ports page says what its MTU counts: the largest whole frame, so 9018 for an MTU of 9000 | who enters 9000 for jumbo frames no longer wonders why the traffic stops | `mtu-note` | |
 
 **Its pages**
 
@@ -36,6 +38,7 @@ there. Once RTLPlayground takes one, it comes back with their `main`, and its li
 | Change | What it is for | Branch | Pull request |
 |---|---|---|---|
 | A net of up to seven switches that all run the firmware's spanning tree, on the PC. Cables, switches and settings change, and the test says whether a frame can go round, whom nobody reaches any more, and which switch they take for the root | spanning tree had a test with one switch only, and many faults take two or three | `stp-net` | |
+| `tools/check_device_docs.py`, which compares the pages about boards with the boards' files, runs again. It had stopped at its start since the file went that it read the boards with | whoever adds a board can check its page. Of the 9 errors that it finds today, two are links that lead nowhere | `board-docs-check` | |
 
 **On this branch alone**
 
