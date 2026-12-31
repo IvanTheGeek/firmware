@@ -1188,8 +1188,10 @@ static void stp_ent_reset(uint8_t e) __reentrant
 		stp_state_set(e, STP_FORWARDING);
 	} else {
 		stp_state_set(e, STP_DISCARDING);
-		if ((stp_link_now >> e) & 1)
+		if ((stp_link_now >> e) & 1) {
 			port_timers[e] = FWD_TICKS;
+			stp_newinfo |= stp_ent_bit;	/* a neighbour hears of us at once */
+		}
 	}
 }
 
