@@ -1,7 +1,7 @@
 # What this branch adds to RTLPlayground's main
 
 The firmware is [RTLPlayground's](https://github.com/RTLPlayground/firmware). This branch, `main-itg`, is its `main`
-(`7650269`) with the changes below. Each is on a branch of its own that starts from that `main`, so that any of them can
+(`f4344c5`) with the changes below. Each is on a branch of its own that starts from their `main`, so that any of them can
 go there alone, or on top of the branch that its line names. The last column has the pull requests that are open there.
 Once RTLPlayground takes one, it comes back with their `main`, and its line here goes.
 
@@ -30,7 +30,15 @@ Once RTLPlayground takes one, it comes back with their `main`, and its line here
 |---|---|---|
 | The page about SFP ports has the right name for the switch with two 10G slots | `pcb43-v1-port5-los` | [1179](https://github.com/RTLPlayground/firmware/pull/1179) |
 
+**Its tests**
+
+| Change | What it is for | Branch | Pull request |
+|---|---|---|---|
+| A net of up to seven switches that all run the firmware's spanning tree, on the PC. Cables, switches and settings change, and the test says whether a frame can go round, whom nobody reaches any more, and which switch they take for the root | spanning tree had a test with one switch only, and many faults take two or three | `stp-net` | |
+
 **On this branch alone**
 
+- That test has ten more nets here, and 200 that are drawn at random. The ten all fail with RTLPlayground's `main`: they
+  need the changes to spanning tree above. When one of those goes there, a net that needs it can go along.
 - The version says `itg`, such as `v0.1.0-itg-1a2b3c4`, so that nobody takes a build of this branch for one of
   RTLPlayground's own.
