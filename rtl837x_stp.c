@@ -1302,15 +1302,15 @@ void stp_timers(void) __banked
 			port_hello[stp_i]--;
 		if (!port_hello[stp_i]) {
 			port_hello[stp_i] = (uint16_t)stp_hello_s * STP_HZ;
+			stp_newinfo |= (uint16_t)1 << stp_i;
+		}
+		/* What the tx hold count keeps back goes out as soon as it may. */
+		if (((stp_newinfo >> stp_i) & 1) && stp_tx_budget[stp_i]) {
+			stp_newinfo &= ~((uint16_t)1 << stp_i);
 			/* Only designated ports announce periodically: the root port is
 			 * where our own root information comes FROM, and echoing it back
 			 * there just feeds the upstream bridge its own data (and looks
 			 * like a competing designated bridge on that segment). */
-			if (((stp_agree >> stp_i) & 1) || (!((stp_alt >> stp_i) & 1) && (stp_i != stp_root_port || stp_tcwhile[stp_i])))
-				stp_cnf_send(stp_i);
-		}
-		if ((stp_newinfo >> stp_i) & 1) {
-			stp_newinfo &= ~((uint16_t)1 << stp_i);
 			if (((stp_agree >> stp_i) & 1) || (!((stp_alt >> stp_i) & 1) && (stp_i != stp_root_port || stp_tcwhile[stp_i])))
 				stp_cnf_send(stp_i);
 		}

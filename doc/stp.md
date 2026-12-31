@@ -98,6 +98,9 @@ encodes. All configured values are in seconds:
 | `stp.fwd_delay_s` | 15 | 4–30 |
 | `stp.txhold` | 6 | 1–10 (BPDUs a port sends a second) |
 
+What a port has to say beyond `stp.txhold` waits for the next second and then
+goes out as one BPDU.
+
 802.1D also requires `2 * (fwd - 1) >= maxage >= 2 * (hello + 1)`. `apply`
 checks it on the whole candidate, so the values can be set in any order;
 an apply that breaks it is refused and nothing changes:
