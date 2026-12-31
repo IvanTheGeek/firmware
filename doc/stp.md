@@ -122,7 +122,9 @@ again as soon as the bridge on the other side agrees. That relies on every
 bridge of a ring putting its ports back as described above. One with a firmware
 from before that agrees to changed news with its other ports open, and when the
 ring loses its root it can then loop for half a minute. So update all switches
-of a ring together.
+of a ring together. Switches of other makers can do the same: the bridges of
+Open vSwitch do, and a ring with one of them can loop for some seconds when its
+root goes.
 A new root port that was a backup port within the last two hello times does
 not take the fast path and waits for its timers.
 
