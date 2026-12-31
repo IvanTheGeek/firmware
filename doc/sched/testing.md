@@ -29,7 +29,7 @@ cover the scheduler:
   probe and the segment past the window (U9) (e3-flash-job.txt).
 - `test_cmd_editor`: the editor, incl. U2.
 
-`make -C test/stp`: the STP scenarios, catching BPDUs at `ctl_output()`.
+`make -C test/stp`: the STP scenarios, catching BPDUs at `ctl_output()`, and `stp_net.c`, a net of up to seven switches.
 
 ## Layer 2: the schedtest image in the simulator
 
