@@ -1170,6 +1170,27 @@ static void scen_alt_forgets(void)
 	check(flush_count[0] > 0, "and its addresses are flushed");
 }
 
+static void scen_first_message_at_once(void)
+{
+	printf("77. a port whose link is up when STP starts sends its first BPDU at once\n");
+	reset_all();
+	stp_maxage_s = 22;
+	stp_hello_s = 10;
+	links_set(1 << 1);
+	secs(2);
+	stp_setup();
+	tx_frames[1] = 0;
+	last_tx[1].flags = 0;
+	tick(2);
+	check(tx_frames[1] == 1, "port 2 has sent one, not only after the hello time");
+	check((last_tx[1].flags & 0x02) != 0, "and proposes in it, so a neighbour answers");
+	check(tx_frames[3] == 0, "port 4 has no link and sends nothing");
+	secs(9);
+	check(tx_frames[1] == 1, "the next one waits for the hello time");
+	secs(2);
+	check(tx_frames[1] == 2, "and comes with it");
+}
+
 static void scen_edge_no_tc(void)
 {
 	struct sim_bpdu r;
@@ -2669,6 +2690,7 @@ int main(int argc, char **argv)
 	scen_alternate_agrees();
 	scen_agreement_from_alternate();
 	scen_admin_edge_link_up();
+	scen_first_message_at_once();
 	scen_recent_root();
 	scen_recent_backup();
 	scen_short_bpdu();

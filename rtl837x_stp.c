@@ -1193,6 +1193,7 @@ static void stp_ent_reset(uint8_t e) __reentrant
 	} else {
 		stp_state_set(e, STP_DISCARDING);
 		port_timers[e] = FWD_TICKS;
+		stp_newinfo |= stp_ent_bit;	/* a neighbour hears of us at once */
 	}
 }
 

@@ -111,7 +111,9 @@ takes max age and forward delay from the BPDUs on its root port, as 802.1D
 requires, and passes them on in its own BPDUs with the message age one second
 higher; the hello time stays its own.
 
-A port entering the tree discards for one forward delay, then learns
+A port entering the tree sends a BPDU at once, so a switch behind it does not
+take it for a host, and further ones every hello time.
+It discards for one forward delay, then learns
 addresses without forwarding for a second one, and only then forwards (an
 edge port skips the wait). In RSTP mode on a point-to-point link
 (`p2p auto` or `on`) it can go faster: a designated port that is still
