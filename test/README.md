@@ -69,6 +69,9 @@ of three, and what happens at which second. Each net is played ten times, and
 each time the switches start at other moments, and the BPDUs take other times on
 their way. After those come 200 nets that are drawn at random.
 
+`test_check_device_docs.py` is not for the firmware: it runs `tools/check_device_docs.py`, which checks the pages about
+boards, on a small tree of its own.
+
 ## Adding a test for another module
 1. Write `test_<module>.c` with `main()` driving the module's entry points and
    `CHECK(cond, msg)` assertions.

@@ -48,10 +48,13 @@ TABLE_ENV = support.c hw_mock.c env_tables.c $(SRCROOT)/cmd_editor.c \
             $(SRCROOT)/rtl837x_port.c $(SRCROOT)/httpd/page_impl.c \
             $(SRCROOT)/httpd/html_out.c $(SRCROOT)/machine.c
 
-all: run stp
+all: run stp docs
 
 stp:
 	$(MAKE) -C stp
+
+docs:
+	python3 test_check_device_docs.py
 
 $(BUILDDIR):
 	mkdir -p $(BUILDDIR)
@@ -131,4 +134,4 @@ clean:
 	rm -rf $(BUILDDIR)
 	$(MAKE) -C stp clean
 
-.PHONY: all run stp clean
+.PHONY: all run stp docs clean
