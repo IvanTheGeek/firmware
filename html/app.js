@@ -92,6 +92,7 @@ var LANG = {
         pt_speed: "Speed",
         pt_mtu: "MTU",
         pt_sfp_note: "SFP speed is set per slot and is not saved in the startup config.",
+        pt_mtu_note: "MTU is the largest frame the port accepts, with its header and checksum but not a VLAN tag: 9018 for an MTU of 9000.",
         pt_name_err: "Port name: 1-15 characters, no spaces",
         pt_mtu_err: "MTU must be 64-16383",
         stp_title: "Spanning tree",
