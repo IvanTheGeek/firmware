@@ -49,40 +49,47 @@
  *	-ab, +ab	a cable from a to b is pulled, or put back
  *	-a, +a		switch a loses its power, or gets it back
  *	a stp prio 15	a command at switch a, or at all with *. Before they have power it goes into their config
- * All get their power within the first three seconds. The priority is 1 for a, 2 for b and so on: a is the root. */
+ * All get their power within the first three seconds. The priority is 1 for a, 2 for b and so on: a is the root.
+ * With a number at the end, nothing may be lost for more than that many seconds from the first event on. */
 static const struct net {
 	const char *what, *cables, *events;
+	double most;
 } nets[] = {
-	{ "a line of four, whose cable in the middle goes and comes back", "ab bc cd", "40 -bc; 60 +bc" },
-	{ "a line of four, where one in the middle loses its power", "ab bc cd", "40 -b; 60 +b" },
+	{ "a line of four, whose cable in the middle goes and comes back", "ab bc cd", "40 -bc; 60 +bc", 0 },
+	{ "a line of four, where one in the middle loses its power", "ab bc cd", "40 -b; 60 +b", 0 },
 	{ "a star, whose root goes and comes back, and then the one in the middle becomes the root", "ab bc bd de",
-		"40 -a; 60 +a; 80 b stp prio 0" },
+		"40 -a; 60 +a; 80 b stp prio 0", 0 },
 	{ "two switches with three cables, of which two go and come back", "ab ab ab",
-		"40 -ab; 60 -ab; 80 +ab; 100 +ab" },
-	{ "a cable that has both ends in the same switch", "ab bb", "40 -bb; 60 +bb" },
-	{ "a ring of three, whose spare cable goes and comes back", "ab bc ca", "40 -bc; 60 +bc" },
+		"40 -ab; 60 -ab; 80 +ab; 100 +ab", 0 },
+	{ "a cable that has both ends in the same switch", "ab bb", "40 -bb; 60 +bb", 0 },
+	{ "a ring of three, whose spare cable goes and comes back", "ab bc ca", "40 -bc; 60 +bc", 0 },
 	{ "a ring of three, whose cables at the root go and come back", "ab bc ca",
-		"40 -ab; 60 +ab; 80 -ca; 100 +ca" },
-	{ "a ring of four, whose cable at the root goes and comes back", "ab bc cd da", "40 -ab; 60 +ab" },
+		"40 -ab; 60 +ab; 80 -ca; 100 +ca", 0 },
+	{ "a ring of four, whose cable at the root goes and comes back", "ab bc cd da", "40 -ab; 60 +ab", 0 },
 	{ "a ring of three, where one cable goes shortly after another one came back", "ab bc ca",
-		"40 -ca; 43 +ca; 46 -ab" },
+		"40 -ca; 43 +ca; 46 -ab", 0 },
 	{ "a ring of three, whose root gets a worse priority, and its old one back", "ab bc ca",
-		"40 a stp prio 15; 60 a stp prio 1" },
-	{ "a ring of three, and next to it the root, which goes and comes back", "ab bc cd db", "40 -a; 60 +a" },
+		"40 a stp prio 15; 60 a stp prio 1", 0 },
+	{ "a ring of three, and next to it the root, which goes and comes back", "ab bc cd db", "40 -a; 60 +a", 0 },
 	{ "four, each cabled to each, and next to them the root, which goes and comes back", "ab bc bd be cd ce de",
-		"40 -a; 60 +a" },
+		"40 -a; 60 +a", 0 },
 	{ "two rings with a common cable, and next to it the root, which goes and comes back", "ab bc bd cd be ce",
-		"40 -a; 60 +a" },
+		"40 -a; 60 +a", 0 },
 	{ "a ring of four with 8 seconds between messages, where one cable goes shortly after another one came back",
-		"ab bc cd da", "0 * stp hello 8; 40 -bc; 48.5 +bc; 51 -da" },
+		"ab bc cd da", "0 * stp hello 8; 40 -bc; 48.5 +bc; 51 -da", 0 },
 	{ "a ring of three with one message a second at most, whose root gets a worse priority when a cable is back",
-		"ab bc ca", "0 * stp txhold 1; 40 -ab; 60 +ab; 60.1 a stp prio 5" },
+		"ab bc ca", "0 * stp txhold 1; 40 -ab; 60 +ab; 60.1 a stp prio 5", 0 },
 	{ "a ring of three with 9 seconds between messages, where one starts its spanning tree anew", "ab bc ca",
-		"20 * stp hello 9; 40 c stp on" },
+		"20 * stp hello 9; 40 c stp on", 0 },
 	{ "a ring of three with 9 seconds between messages, whose cable at the root goes and comes back", "ab bc ca",
-		"20 * stp hello 9; 40 -ab; 60 +ab" },
+		"20 * stp hello 9; 40 -ab; 60 +ab", 0 },
 	{ "the same, with one message a second at most", "ab bc ca",
-		"20 * stp hello 9; 20 * stp txhold 1; 40 -ab; 60 +ab" },
+		"20 * stp hello 9; 20 * stp txhold 1; 40 -ab; 60 +ab", 0 },
+	{ "a ring of four, whose cable at the root goes: a quarter of a second is lost at most", "ab bc cd da",
+		"40 -ab", 0.25 },
+	{ "the same when the root loses its power", "ab bc cd da", "40 -a", 0.25 },
+	{ "a ring of six, whose cable at the root goes: it takes the half second in which old news is in doubt",
+		"ab bc cd de ef fa", "40 -ab", 0.9 },
 };
 
 static struct {
@@ -117,6 +124,7 @@ struct wrong {
 static int switches, cables, on_the_way, failures;
 static struct wrong loop, lost[SWITCHES][SWITCHES];
 static int64_t now, last_event, last_change;
+static int64_t lost_max = LOST_MAX;
 static bool verbose, resting;
 static uint64_t dice;
 
@@ -495,7 +503,7 @@ static void sum_up(void)
 		printf("  FAIL: a loop from %.2f to %.2f s\n", sec(loop.from), sec(loop.to));
 		failures++;
 	}
-	if (w->to - w->from > LOST_MAX) {
+	if (w->to - w->from > lost_max) {
 		int i = (int)(w - &lost[0][0]);
 		printf("  FAIL: what %c sends to %c is lost from %.2f to %.2f s\n", 'a' + i / SWITCHES,
 			'a' + i % SWITCHES, sec(w->from), sec(w->to));
@@ -505,6 +513,13 @@ static void sum_up(void)
 		printf("  FAIL: %.2f s after the last event a port still changes\n", sec(last_change - last_event));
 		failures++;
 	}
+}
+
+static void nothing_lost_so_far(void)
+{
+	for (int i = 0; i < SWITCHES * SWITCHES; i++)
+		lost[i / SWITCHES][i % SWITCHES] = (struct wrong){ .since = -1 };
+	look();
 }
 
 static void play(const char *names, const char *events, unsigned seed)
@@ -532,14 +547,13 @@ static void play(const char *names, const char *events, unsigned seed)
 		if (sscanf(event, "%lf %n", &at, &skip) != 1 || at * SEC < now)
 			stop("not an event, or too early", event);
 		run((int64_t)(at * SEC));
+		if (event == text && lost_max < LOST_MAX)
+			nothing_lost_so_far();
 		happens(event + skip);
 	}
 	run(last_event + REST_MAX);
-	if (strstr(events, "version stp")) { /* the old protocol takes its time, so only the end counts */
-		for (int i = 0; i < SWITCHES * SWITCHES; i++)
-			lost[i / SWITCHES][i % SWITCHES] = (struct wrong){ .since = -1 };
-		look();
-	}
+	if (strstr(events, "version stp")) /* the old protocol takes its time, so only the end counts */
+		nothing_lost_so_far();
 	resting = true;
 	run(last_event + END);
 	look();
@@ -628,10 +642,12 @@ int main(int argc, char **argv)
 		stop("this needs cables, events and a seed, or nothing", argv[1]);
 	for (size_t i = 0; i < sizeof(nets) / sizeof(nets[0]); i++) {
 		printf("%zu. %s\n", i + 1, nets[i].what);
+		lost_max = nets[i].most ? (int64_t)(nets[i].most * SEC) : LOST_MAX;
 		for (unsigned seed = 1; seed <= 10; seed++)
 			play(nets[i].cables, nets[i].events, seed);
 	}
 	printf("%zu. %d nets at random\n", sizeof(nets) / sizeof(nets[0]) + 1, RANDOM);
+	lost_max = LOST_MAX;
 	for (unsigned seed = 1; seed <= RANDOM; seed++) {
 		draw(seed, names, events);
 		play(names, events, seed);

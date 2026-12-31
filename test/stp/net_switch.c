@@ -68,10 +68,20 @@ static void receive(int port, const uint8_t *bpdu, int len)
 		tcpip_output();
 }
 
+/* The switch reports each change of links, and the main loop hands that on */
+static void links(uint16_t up)
+{
+	uint16_t changed = sim_links ^ up;
+
+	links_set(up);
+	if (changed && stp_enabled)
+		stp_link_change(changed);
+}
+
 static uint8_t state(int port)
 {
 	return port_state((uint8_t)port);
 }
 
 __attribute__((visibility("default")))
-const struct net_switch net_switch = { power_on, command, links_set, stp_timers, receive, state };
+const struct net_switch net_switch = { power_on, command, links, stp_timers, receive, state };
