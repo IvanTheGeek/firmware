@@ -125,7 +125,10 @@ An alternate or backup port that receives a proposal does the same
 sync once for the information it holds and answers with an agreement in a
 BPDU with the alternate role, so the bridge on the other side does not have
 to wait out its timers; it stays discarding itself. An agreement is accepted
-from a root or an alternate port on the other side. A new root port forwards at once, after every port that was root within
+from a root or an alternate port on the other side, if it names the root that
+this switch follows and no better way there than this switch has: one that
+does was meant for an earlier BPDU of this switch.
+A new root port forwards at once, after every port that was root within
 the last forward delay has been put back to discarding; such a recent root
 port stays closed, even to an agreement, until that forward delay is over.
 A new root port that was a backup port within the last two hello times does

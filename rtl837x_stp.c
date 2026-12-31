@@ -975,7 +975,9 @@ static void stp_rapid_rx(uint8_t port) __reentrant
 			   && ((STP_I->flags & BPDU_ROLE_MASK) == BPDU_ROLE_ROOT
 			       || (STP_I->flags & BPDU_ROLE_MASK) == BPDU_ROLE_ALTBACK)
 			   && (STP_I->flags & BPDU_FLAG_AGREEMENT)
-			   && !cmpBytes((__xdata uint8_t *)&STP_I->root, (__xdata uint8_t *)&root_bridge, 8)) {
+			   && !cmpBytes((__xdata uint8_t *)&STP_I->root, (__xdata uint8_t *)&root_bridge, 8)
+			   /* better than ours: it agrees to what we said before */
+			   && stp_msg_vs_ours(port) >= 0) {
 			stp_forward_now(port);
 		}
 	}
