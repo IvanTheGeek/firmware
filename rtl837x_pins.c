@@ -27,7 +27,7 @@ static void gpio_mux_setup(uint8_t pin) __banked
 	// Some GPIOs require setting MUX registers to enable GPIO
 	switch (pin) {
 		case GPIO10_LED10:
-			reg_bit_clear(RTL837X_PIN_MUX_0, 10);
+			reg_bit_set(RTL837X_PIN_MUX_0, 10);
 			break;
 		case GPIO30_ACL_BIT3_EN:
 			reg_bit_clear(RTL837X_PIN_MUX_2, 3);
