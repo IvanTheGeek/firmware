@@ -73,6 +73,8 @@ static const struct net {
 		"40 -a; 60 +a" },
 	{ "two rings with a common cable, and next to it the root, which goes and comes back", "ab bc bd cd be ce",
 		"40 -a; 60 +a" },
+	{ "a ring of four with 8 seconds between messages, where one cable goes shortly after another one came back",
+		"ab bc cd da", "0 * stp hello 8; 40 -bc; 48.5 +bc; 51 -da" },
 	{ "a ring of three with 9 seconds between messages, where one starts its spanning tree anew", "ab bc ca",
 		"20 * stp hello 9; 40 c stp on" },
 	{ "a ring of three with 9 seconds between messages, whose cable at the root goes and comes back", "ab bc ca",
