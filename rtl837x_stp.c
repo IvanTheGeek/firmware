@@ -367,8 +367,13 @@ static void stp_rcv_info(uint8_t port) __reentrant
 	    && stp_msg_cmp(port) > 0)
 		return;
 
-	if (!stp_info_while[port] || stp_msg_cmp(port))
+	/* The other ports are in step with the news that was here before.
+	 * When it changes, a proposal has to sync them again. */
+	if (!stp_info_while[port] || stp_msg_cmp(port)) {
 		stp_alt_agreed &= ~((uint16_t)1 << port);
+		if (port == stp_root_port)
+			stp_synced_root = 0xff;
+	}
 
 	stp_dbridge[port].prio = STP_I->bridge.prio;
 	stp_dbridge[port].ext = STP_I->bridge.ext;
@@ -959,7 +964,9 @@ static void stp_rapid_rx(uint8_t port) __reentrant
 			   && ((STP_I->flags & BPDU_ROLE_MASK) == BPDU_ROLE_ROOT
 			       || (STP_I->flags & BPDU_ROLE_MASK) == BPDU_ROLE_ALTBACK)
 			   && (STP_I->flags & BPDU_FLAG_AGREEMENT)
-			   && !cmpBytes((__xdata uint8_t *)&STP_I->root, (__xdata uint8_t *)&root_bridge, 8)) {
+			   && !cmpBytes((__xdata uint8_t *)&STP_I->root, (__xdata uint8_t *)&root_bridge, 8)
+			   /* better than ours: it agrees to what we said before */
+			   && stp_msg_vs_ours(port) >= 0) {
 			stp_forward_now(port);
 		}
 	}
