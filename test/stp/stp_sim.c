@@ -267,6 +267,7 @@ struct sim_bpdu {
 	uint8_t fwd;
 	uint8_t legacy; /* 1 = 802.1D Config BPDU, 2 = TCN */
 	uint8_t msg_len; /* 0 = the right length for the type */
+	uint8_t prio_low; /* low byte of both priorities, for a sender that is the root */
 };
 
 struct sim_pkt_in {
@@ -318,11 +319,11 @@ static void bpdu_in(const struct sim_bpdu *b)
 	f->bpdu_type = b->legacy == 2 ? 0x80 : (b->legacy ? 0x00 : 0x02);
 	f->flags = b->flags ? b->flags : (b->legacy ? 0x00 : 0x3c);
 	f->root.prio = b->root_prio;
-	f->root.ext = 0;
+	f->root.ext = b->prio_low;
 	memcpy(f->root.mac, b->root_mac, 6);
 	f->root_path_cost = swap32(b->root_cost);
 	f->bridge.prio = b->br_prio;
-	f->bridge.ext = 0;
+	f->bridge.ext = b->prio_low;
 	memcpy(f->bridge.mac, b->br_mac, 6);
 	f->port_prio = b->port_prio ? b->port_prio : 0x80;
 	f->port_id = b->port_id;
@@ -2030,6 +2031,14 @@ static void ways_reset(void)
 	stp_pcost[1] = stp_pcost[2] = stp_pcost[8] = 0;
 }
 
+/* The same, but the bridge on port 9 isn't the root itself: it only tells of it */
+static void ring_with_bridge_on_9(struct sim_bpdu *r, struct sim_bpdu *peer)
+{
+	ring_with_uplink_on_9(r, peer);
+	memcpy(r->br_mac, THIRD_MAC, 6);
+	bpdu_in(r);
+}
+
 static void scen_old_news_of_a_lost_root(void)
 {
 	struct sim_bpdu r;
@@ -2039,12 +2048,12 @@ static void scen_old_news_of_a_lost_root(void)
 	int n;
 
 	printf("82. old news of a root that was just lost is not taken up\n");
-	ring_with_uplink_on_9(&r, &old);
+	ring_with_bridge_on_9(&r, &old);
 	check(stp_root_port == 8 && old.root_cost == root_bridge_cost, "port 1 hears from a bridge that is as far from the root");
 	worse = r;
-	worse.root_prio = worse.br_prio = 0x90;
+	worse.root_prio = 0x90;
 	bpdu_in(&worse);
-	check(stp_root_port == 0xff, "the root gets a worse priority: this switch claims to be the root now");
+	check(stp_root_port == 0xff, "the root behind port 9 gets a worse priority: this switch claims to be the root now");
 	bpdu_in(&old);
 	check(stp_root_port == 0xff, "old news that comes a moment later doesn't count");
 	n = tx_frames[0];
@@ -2056,7 +2065,7 @@ static void scen_old_news_of_a_lost_root(void)
 	bpdu_in(&old);
 	check(stp_root_port == 0 && root_bridge.prio == 0x40, "if the other bridge says it again, it counts");
 
-	ring_with_uplink_on_9(&r, &old);
+	ring_with_bridge_on_9(&r, &old);
 	other = old;
 	other.root_prio = 0x50;
 	other.root_cost = 90000;
@@ -2064,12 +2073,197 @@ static void scen_old_news_of_a_lost_root(void)
 	bpdu_in(&other);
 	check(stp_root_port == 0 && root_bridge.prio == 0x50, "news of another root counts at once");
 
-	ring_with_uplink_on_9(&r, &old);
+	ring_with_bridge_on_9(&r, &old);
 	bpdu_in(&worse);
 	check(stp_root_port == 0xff, "old news doesn't count once more");
 	stp_setup();
 	bpdu_in(&old);
 	check(stp_root_port == 0, "but it does once spanning tree has started anew");
+	stp_pcost[8] = 0;
+}
+
+static void scen_own_word(void)
+{
+	struct sim_bpdu r;
+	struct sim_bpdu worse;
+	struct sim_bpdu old;
+	struct sim_bpdu right;
+	int n = 0;
+
+	printf("89. a neighbour's own word about its priority counts, not what the others say about it\n");
+	ring_with_uplink_on_9(&r, &old);
+	worse = r;
+	worse.root_prio = worse.br_prio = 0x90;
+	bpdu_in(&worse);
+	check(stp_root_port == 0xff, "the root on port 9 says that its priority is worse now: this switch claims to be the root");
+	for (int i = 0; i < 9; i++) {
+		secs(2);
+		bpdu_in(&old);
+		n += stp_root_port != 0xff || port_state(0) != 1;
+	}
+	check(n == 0, "for 18 seconds the bridge on port 1 goes on with the old news: it doesn't count, and port 1 stays shut");
+	right = old;
+	right.root_prio = stp_prio;
+	memcpy(right.root_mac, uip_ethaddr.addr, 6);
+	right.root_cost = 20000;
+	right.flags = 0x78;
+	bpdu_in(&right);
+	check(stp_root_port == 0xff, "then it knows better");
+	n = tx_frames[0];
+	tick(1);
+	check(tx_frames[0] > n && (last_tx[0].flags & 0x0e) == 0x0e, "port 1 asks for an agreement");
+	bpdu_in(&right);
+	check_state(0, 3, "and opens once it has one");
+	bpdu_in(&old);
+	tick(2 * STP_HZ - 2);
+	bpdu_in(&old);
+	check(stp_root_port == 0xff, "a tick before max age is over the old news still doesn't count");
+	tick(1);
+	bpdu_in(&old);
+	check(stp_root_port == 0 && root_bridge.prio == 0x40, "then the root's own word is too old, and it does");
+
+	ring_with_uplink_on_9(&r, &old);
+	bpdu_in(&worse);
+	secs(1);
+	bpdu_in(&old);
+	check(stp_root_port == 0xff, "old news doesn't count once more");
+	links_set(1 << 0);
+	secs(1);
+	links_set((1 << 0) | (1 << 8));
+	secs(1);
+	bpdu_in(&old);
+	check(stp_root_port == 0, "but it does once port 9 lost its link");
+
+	ring_with_uplink_on_9(&r, &old);
+	bpdu_in(&worse);
+	secs(1);
+	right = r;
+	right.br_prio = right.root_prio = 0x90;
+	memcpy(right.br_mac, THIRD_MAC, 6);
+	memcpy(right.root_mac, THIRD_MAC, 6);
+	bpdu_in(&right);
+	bpdu_in(&old);
+	check(stp_root_port == 0, "or once another bridge speaks there");
+
+	ring_with_uplink_on_9(&r, &old);
+	r.prio_low = 1;
+	bpdu_in(&r);
+	secs(1);
+	bpdu_in(&old);
+	check(stp_root_port == 8 && root_bridge.ext == 1, "a priority that is worse by one, which other makers' bridges can have, is another one, too");
+
+	ring_with_uplink_on_9(&r, &old);
+	bpdu_in(&worse);
+	secs(1);
+	stp_setup();
+	bpdu_in(&old);
+	check(stp_root_port == 0, "or once spanning tree has started anew");
+	stp_pcost[8] = 0;
+}
+
+static void scen_own_word_twice(void)
+{
+	struct sim_bpdu r;
+	struct sim_bpdu peer;
+	struct sim_bpdu second;
+
+	printf("90. a neighbour with two ports here: its last word counts, whichever port it came to\n");
+	ring_with_uplink_on_9(&r, &peer);
+	links_set((1 << 0) | (1 << 1) | (1 << 8));
+	secs(1);
+	second = r;
+	second.port = 1;
+	second.port_id = 3;
+	bpdu_in(&r);
+	bpdu_in(&second);
+	tick(1);
+	check(stp_root_port == 8, "ports 2 and 9 lead to the root, port 9 is the better way");
+	r.root_prio = r.br_prio = 0x60;
+	bpdu_in(&r);
+	check(stp_root_port == 8 && root_bridge.prio == 0x60, "port 9 hears of a worse priority: at once, though port 2 has the old one");
+	second.root_prio = second.br_prio = 0x60;
+	bpdu_in(&second);
+	check(stp_root_port == 8 && root_bridge.prio == 0x60, "then port 2 hears of it, too");
+	bpdu_in(&peer);
+	check(stp_root_port == 8 && root_bridge.prio == 0x60, "the bridge on port 1 has the old news, which doesn't count");
+	secs(1);
+	second.root_prio = second.br_prio = 0x90;
+	bpdu_in(&second);
+	check(stp_root_port == 0xff, "port 2 hears of a priority that is worse than ours: this switch is the root, though port 9 has the old one");
+	stp_pcost[8] = 0;
+}
+
+static void scen_news_of_ourselves(void)
+{
+	struct sim_bpdu old = { .port = 0, .root_prio = 0x40, .root_cost = 20000, .br_prio = 0x80, .port_id = 1 };
+
+	printf("91. what others say about this switch doesn't count\n");
+	reset_all();
+	stp_prio = 0x40;
+	links_set(1 << 0);
+	secs(3);
+	stp_prio = 0x90;
+	stp_prio_apply();
+	memcpy(old.root_mac, uip_ethaddr.addr, 6);
+	memcpy(old.br_mac, PEER_MAC, 6);
+	bpdu_in(&old);
+	check(stp_root_port == 0xff && root_bridge.prio == 0x90, "it got a worse priority, and a neighbour tells of it with the old one");
+	check_state(0, 1, "its port stays shut");
+	old.root_prio = old.br_prio;
+	memcpy(old.root_mac, PEER_MAC, 6);
+	old.root_cost = 0;
+	bpdu_in(&old);
+	check(stp_root_port == 0 && root_bridge.prio == 0x80, "once the neighbour claims to be the root itself, that counts");
+	check_state(0, 3, "and the port opens");
+}
+
+static void scen_withdrawn_news(void)
+{
+	struct sim_bpdu r;
+	struct sim_bpdu peer;
+	struct sim_bpdu back;
+	struct sim_bpdu other;
+	int n;
+
+	printf("92. what a neighbour said is void once its port isn't the designated one any more\n");
+	ring_with_uplink_on_9(&r, &peer);
+	peer.root_cost = 1000;
+	bpdu_in(&peer);
+	check(stp_port_role(0) == 3, "the bridge on port 1 is nearer to the root, so port 1 is an alternate port");
+	back = peer;
+	back.root_cost = 22000;
+	back.flags = 0x38;
+	other = back;
+	memcpy(other.br_mac, THIRD_MAC, 6);
+	bpdu_in(&other);
+	check(stp_port_role(0) == 3, "it still is when another bridge has its root port there");
+	other = back;
+	other.port_id = 7;
+	bpdu_in(&other);
+	check(stp_port_role(0) == 3, "or the same bridge with another port");
+	for (int agrees = 0; agrees < 2; agrees++) {
+		peer.root_cost = agrees ? 1000 : 1500;
+		bpdu_in(&peer);
+		check(stp_port_role(0) == 3, "port 1 is an alternate port");
+		back.flags = agrees ? 0x78 : 0x38;
+		bpdu_in(&back);
+		check_state(0, 1, agrees ? "an agreement in the same BPDU was for older news, and opens nothing"
+		      : "once this switch is its way to the root, port 1 stays shut at first");
+		check(stp_port_role(0) == 2, "but is the designated port");
+		n = tx_frames[0];
+		tick(1);
+		check(tx_frames[0] > n && (last_tx[0].flags & 0x0e) == 0x0e, "and asks for an agreement at once");
+		back.flags = 0x78;
+		bpdu_in(&back);
+		check_state(0, 3, "and then forwards at once");
+	}
+
+	ring_with_uplink_on_9(&r, &peer);
+	back = r;
+	back.root_cost = 40000;
+	back.flags = 0x38;
+	bpdu_in(&back);
+	check(stp_root_port == 0, "a bridge that was our way to the root and now has its own through us isn't one any more");
 	stp_pcost[8] = 0;
 }
 
@@ -2931,6 +3125,10 @@ int main(int argc, char **argv)
 	scen_nearer_bridge_at_once();
 	scen_way_gets_longer_twice();
 	scen_no_reason_to_doubt();
+	scen_own_word();
+	scen_own_word_twice();
+	scen_news_of_ourselves();
+	scen_withdrawn_news();
 	scen_heard_news_is_void();
 	scen_recent_backup();
 	scen_short_bpdu();
