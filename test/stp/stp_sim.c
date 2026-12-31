@@ -2108,7 +2108,7 @@ static void scen_recent_root(void)
 		.port = 1, .root_prio = 0x40, .root_cost = 22000, .br_prio = 0x80, .port_id = 3, .flags = 0x78
 	};
 
-	printf("43. ports that were root a moment ago are held back when a new root port forwards\n");
+	printf("43. ports that were root a moment ago are shut before a new root port forwards\n");
 	reset_all();
 	stp_pflags[1] &= ~STP_PF_AUTOEDGE;
 	stp_pflags[2] &= ~STP_PF_AUTOEDGE;
@@ -2136,15 +2136,71 @@ static void scen_recent_root(void)
 	memcpy(agree.br_mac, PEER_MAC, 6);
 	bpdu_in(&agree);
 	tick(2);
-	check_state(1, 1, "an agreement does not open it while it is a recent root");
+	check_state(1, 3, "and an agreement opens it again");
+	stp_pcost[2] = 0;
+}
+
+static void scen_old_root_needed(void)
+{
+	struct sim_bpdu r;
+	struct sim_bpdu peer;
+	struct sim_bpdu lost = { .port = 0, .root_prio = 0x80, .root_cost = 0, .br_prio = 0x80, .port_id = 1 };
+	struct sim_bpdu agree = { .port = 0, .root_prio = 0x40, .root_cost = 4000, .br_prio = 0x80, .port_id = 1, .flags = 0x78 };
+
+	printf("79. a port that was the root port a moment ago opens at once for a neighbour that needs it\n");
+	ring_with_uplink_on_9(&r, &peer);
+	links_set(1 << 0);
 	for (int i = 0; i < 6; i++) {
-		bpdu_in(&r3);
-		secs(2);
+		bpdu_in(&peer);
+		tick(STP_HZ / 2);
 	}
+	check(stp_root_port == 0 && port_state(0) == 3, "port 1 takes over as the forwarding root port");
+	links_set((1 << 0) | (1 << 8));
+	for (int i = 0; i < 6; i++) {
+		bpdu_in(&r);
+		bpdu_in(&peer);
+		tick(STP_HZ / 2);
+	}
+	check(stp_root_port == 8 && port_state(8) == 3, "port 9 is the root port again");
+	check_state(0, 1, "port 1 is the blocked alternate");
+	/* the neighbour's own way to the root goes: it takes itself for the root, and then agrees to ours */
+	memcpy(lost.root_mac, PEER_MAC, 6);
+	memcpy(lost.br_mac, PEER_MAC, 6);
+	memcpy(agree.root_mac, ROOT_MAC, 6);
+	memcpy(agree.br_mac, PEER_MAC, 6);
+	bpdu_in(&lost);
+	tick(2);
+	check((last_tx[0].flags & 0x02) != 0, "port 1 proposes");
 	bpdu_in(&agree);
 	tick(2);
-	check_state(1, 3, "once that time is over the agreement opens it");
-	stp_pcost[2] = 0;
+	check_state(0, 3, "and forwards once the neighbour agrees");
+	stp_pcost[8] = 0;
+}
+
+static void scen_root_for_a_moment(void)
+{
+	struct sim_bpdu r2;
+	struct sim_bpdu r9;
+
+	printf("78. a port that was the root port for less than a tick is a recent root port, too\n");
+	reset_all();
+	stp_pflags[1] &= ~STP_PF_AUTOEDGE;
+	stp_pflags[8] &= ~STP_PF_AUTOEDGE;
+	links_set(1 << 1);
+	secs(36);
+	check_state(1, 3, "port 2 forwards as a designated port");
+	links_set((1 << 1) | (1 << 8));
+	secs(2);
+	check_state(8, 1, "port 9 is new and discarding");
+	r2 = root_on(1);
+	r2.root_cost = 40000;
+	r9 = root_on(8);
+	bpdu_in(&r2);
+	check(stp_root_port == 1 && port_state(1) == 3, "port 2 becomes the root port and forwards");
+	bpdu_in(&r9);
+	check(stp_root_port == 8, "port 9 takes over within the same tick");
+	check_state(8, 3, "and forwards at once");
+	check_state(1, 1, "port 2 has been put back to discarding for it");
 }
 
 static void scen_shut_port_forgets(void)
@@ -2913,6 +2969,8 @@ int main(int argc, char **argv)
 	scen_first_message_at_once();
 	scen_recent_root();
 	scen_shut_port_forgets();
+	scen_root_for_a_moment();
+	scen_old_root_needed();
 	scen_recent_backup();
 	scen_short_bpdu();
 	scen_port_roles();

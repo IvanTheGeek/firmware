@@ -109,7 +109,6 @@ __xdata uint8_t  stp_armed;
 __xdata uint16_t stp_agree;		/* bit per port: answer with an agreement in the next BPDU */
 __xdata uint16_t stp_rrwhile[STP_ENTITIES];	/* ticks the port still counts as a recent root port */
 __xdata uint16_t stp_rbwhile[STP_ENTITIES];	/* ticks the port still counts as a recent backup port */
-__xdata uint16_t stp_reroot;		/* bit per port: recent root port held out of forwarding */
 __xdata uint8_t  stp_synced_root;	/* root port the last sync was done for, 0xff = none */
 __xdata uint16_t stp_backup;		/* bit per port: blocked because another port of ours owns the segment */
 __xdata uint16_t stp_alt_agreed;	/* bit per port: alternate or backup port that already agreed to the information it holds */
@@ -653,7 +652,10 @@ static void stp_reroot_tree(void) __reentrant
 		if (stp_k == stp_root_port || !stp_rrwhile[stp_k]
 		    || !STP_RUNS(stp_k) || (stp_pflags[stp_k] & STP_PF_OPEREDGE))
 			continue;
-		stp_reroot |= (uint16_t)1 << stp_k;
+		/* Once it is shut it is in step with the new root port, and no
+		 * recent root port any more: it may forward again as soon as the
+		 * bridge on the other side agrees (802.1D-2004, 17.29). */
+		stp_rrwhile[stp_k] = 0;
 		if (stp_state_get(stp_k) != STP_DISCARDING) {
 			stp_state_set(stp_k, STP_DISCARDING);
 			port_timers[stp_k] = FWD_TICKS;
@@ -693,6 +695,8 @@ static void stp_reselect(void)
 				print_string("Updating Root bridge\n");
 			stp_synced_root = 0xff;
 			stp_root_port = stp_best;
+			/* now, not at the next tick: it may be replaced before */
+			stp_rrwhile[stp_best] = FWD_TICKS;
 			root_bridge.prio = stp_droot[stp_best].prio;
 			root_bridge.ext = stp_droot[stp_best].ext;
 			memcpy(root_bridge.mac, stp_droot[stp_best].mac, 6);
@@ -960,7 +964,6 @@ static void stp_rapid_rx(uint8_t port) __reentrant
 			stp_newinfo |= (uint16_t)1 << port;
 		} else if (port != stp_root_port && port_timers[port]
 			   && !((stp_alt >> port) & 1)
-			   && !(((stp_reroot >> port) & 1) && stp_rrwhile[port])
 			   && ((STP_I->flags & BPDU_ROLE_MASK) == BPDU_ROLE_ROOT
 			       || (STP_I->flags & BPDU_ROLE_MASK) == BPDU_ROLE_ALTBACK)
 			   && (STP_I->flags & BPDU_FLAG_AGREEMENT)
@@ -1159,7 +1162,6 @@ static void stp_ent_reset(uint8_t e) __reentrant
 	stp_seen_stp &= ~stp_ent_bit;
 	stp_seen_rstp &= ~stp_ent_bit;
 	stp_agree &= ~stp_ent_bit;
-	stp_reroot &= ~stp_ent_bit;
 	stp_heard &= ~stp_ent_bit;
 	stp_newinfo &= ~stp_ent_bit;
 	stp_link_prev = (stp_link_prev & ~stp_ent_bit) | (stp_link_now & stp_ent_bit);
@@ -1260,7 +1262,6 @@ void stp_timers(void) __banked
 					port_timers[stp_i] = 0;
 					stp_info_while[stp_i] = 0;
 					stp_rrwhile[stp_i] = 0;
-					stp_reroot &= ~((uint16_t)1 << stp_i);
 					stp_loop_held[stp_i] = 0;
 					stp_backup &= ~((uint16_t)1 << stp_i);
 					stp_alt_agreed &= ~((uint16_t)1 << stp_i);
@@ -1289,8 +1290,8 @@ void stp_timers(void) __banked
 			stp_tcwhile[stp_i]--;
 		if (stp_i == stp_root_port)
 			stp_rrwhile[stp_i] = FWD_TICKS;
-		else if (stp_rrwhile[stp_i] && !--stp_rrwhile[stp_i])
-			stp_reroot &= ~((uint16_t)1 << stp_i);
+		else if (stp_rrwhile[stp_i])
+			stp_rrwhile[stp_i]--;
 		if ((stp_backup >> stp_i) & 1)
 			stp_rbwhile[stp_i] = (uint16_t)2 * stp_hello_s * STP_HZ;
 		else if (stp_rbwhile[stp_i])
@@ -1323,9 +1324,7 @@ void stp_timers(void) __banked
 
 		if (port_timers[stp_i]) {
 			if (!--port_timers[stp_i]) {
-				if (((stp_reroot >> stp_i) & 1) && stp_rrwhile[stp_i]) {
-					port_timers[stp_i] = stp_rrwhile[stp_i] + 1;
-				} else if (stp_state_get(stp_i) == STP_DISCARDING) {
+				if (stp_state_get(stp_i) == STP_DISCARDING) {
 					stp_state_set(stp_i, STP_LEARNING);
 					port_timers[stp_i] = FWD_TICKS;
 					print_string("STP: port learning ");
@@ -1400,7 +1399,6 @@ void stp_defaults(void) __banked
 		stp_rrwhile[stp_i] = 0;
 		stp_rbwhile[stp_i] = 0;
 	}
-	stp_reroot = 0;
 	stp_newinfo = 0;
 	stp_legacy = 0;
 	stp_seen_stp = 0;
@@ -1471,7 +1469,6 @@ void stp_setup(void) __banked
 	print_string("Enabling STP: ");
 	stp_claim_root();
 	stp_newinfo = 0;
-	stp_reroot = 0;
 	stp_legacy = 0;
 	stp_seen_stp = 0;
 	stp_seen_rstp = 0;
