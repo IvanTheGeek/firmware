@@ -49,6 +49,24 @@ fires — so it drops straight into CI.
 | `test_page_json` | `httpd/page_impl.c` + `rtl837x_port.c` | `/vlan.json`, `/vlanlist.json`, `/l2.json` (walk, wrap marker, paging inside `outbuf`), 64-bit counters in `/status.json` and `/counters.json` |
 | `test_httpd_tx` | `httpd/httpd.c` + `uip/uip.c` | a GET of a static file against a client that moves its receive window: ACK accounting, continuation chunks out of flash, retransmission |
 | `test_lacp` | `rtl837x_lacp.c` | state machines against a simulated 802.3ad partner: convergence, mis-cabling, expiry, re-election, two groups, delivery by trap |
+| `stp/stp_sim` | `rtl837x_stp.c`, `rtl837x_stp_cli.c` | spanning tree of one switch, against BPDUs that the test writes |
+| `stp/stp_net` | the same, once for each switch of a net | spanning tree of up to seven switches that answer each other: loops, frames that get lost, the end of all changes, the root |
+
+## A net of switches
+Some faults of spanning tree need several switches. `stp/stp_net.c` cables them
+together, takes cables and switches out, puts them back, and gives commands.
+Time is only counted, so two minutes in a net take a few milliseconds. A failure
+comes with the line that plays that net again and shows every BPDU and every
+port that changes. This one is from a firmware whose ports take no agreement:
+```
+1. a line of four, whose cable in the middle goes and comes back
+  FAIL: what a sends to d is lost from 60.00 to 90.40 s
+    ./build/stp_net 'ab bc cd' '40 -bc; 60 +bc' 2
+```
+To add a net, add a line to `nets[]`: its cables, such as `ab bc ca` for a ring
+of three, and what happens at which second. Each net is played ten times, and
+each time the switches start at other moments, and the BPDUs take other times on
+their way.
 
 ## Adding a test for another module
 1. Write `test_<module>.c` with `main()` driving the module's entry points and
