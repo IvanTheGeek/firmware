@@ -63,7 +63,8 @@ static inline uint8_t sfp_rate_to_sds_config(uint8_t rate)
 	if (rate >= 0x62 /* && rate < 0x70 */) // Force higher rates to 10G (e.g., 25G, 50G)
 		return SDS_10GBASER;
 
-	return 0xff;
+	// Off, and no value above it: the bits next to this mode belong to the other SerDes
+	return SDS_OFF;
 }
 
 
