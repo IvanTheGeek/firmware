@@ -17,7 +17,7 @@ CFLAGS   = -std=gnu11 -g -O1 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-un
            -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer \
            -include sdcc_shim.h -Istub -I$(SRCROOT) -I$(SRCROOT)/httpd -I$(SRCROOT)/uip
 ifeq ($(findstring clang,$(shell $(CC) --version 2>/dev/null)),)
-CFLAGS  += -Wno-builtin-declaration-mismatch
+CFLAGS  += -Wno-builtin-declaration-mismatch -Wno-old-style-declaration
 endif
 LDFLAGS  = -fsanitize=address,undefined
 
@@ -37,7 +37,8 @@ TESTS = $(BUILDDIR)/test_cmd_editor \
         $(BUILDDIR)/test_nic_rx \
         $(BUILDDIR)/test_lacp \
         $(BUILDDIR)/test_igmp \
-        $(BUILDDIR)/test_uip_split
+        $(BUILDDIR)/test_uip_split \
+        $(BUILDDIR)/test_sfp_rate
 
 # The table tests link the register mock and one environment file; stub/
 # stands in for the two headers a firmware build generates.
@@ -87,6 +88,11 @@ $(BUILDDIR)/test_igmp: test_igmp.c $(SRCROOT)/rtl837x_igmp.c | $(BUILDDIR)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
 $(BUILDDIR)/test_uip_split: test_uip_split.c $(SRCROOT)/uip/uip-split.c | $(BUILDDIR)
+	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
+
+# sfp.c and rtl837x_serdes.c are compiled UNMODIFIED from the firmware tree.
+$(BUILDDIR)/test_sfp_rate: CFLAGS += -Wno-unused-const-variable
+$(BUILDDIR)/test_sfp_rate: test_sfp_rate.c $(SRCROOT)/sfp.c $(SRCROOT)/rtl837x_serdes.c | $(BUILDDIR)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
 # httpd/httpd.c and uip/uip.c are compiled UNMODIFIED from the firmware tree;
