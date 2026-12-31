@@ -1,9 +1,9 @@
 # What this branch adds to RTLPlayground's main
 
 The firmware is [RTLPlayground's](https://github.com/RTLPlayground/firmware). This branch, `main-itg`, is its `main`
-(`f4344c5`) with the changes below. Each is on a branch of its own that starts from their `main`, so that any of them can
-go there alone, or on top of the branch that its line names. The last column has the pull requests that are open there.
-Once RTLPlayground takes one, it comes back with their `main`, and its line here goes.
+(`f4344c5`) with the changes below. Each is on a branch of its own that starts from their `main`, so that any of them
+can go there alone, or on top of the branch that its line names. The last column has the pull requests that are open
+there. Once RTLPlayground takes one, it comes back with their `main`, and its line here goes.
 
 **What the switch does**
 
@@ -19,6 +19,7 @@ Once RTLPlayground takes one, it comes back with their `main`, and its line here
 | Spanning tree: a port that was the way to the root a moment ago opens again as soon as the switch on the other side agrees. Before, it stayed shut for 15 seconds | after a second change soon after the first one, a switch in a ring is cut off for one or two seconds, not for up to 16. With an older firmware in the ring that can still happen | `stp-old-root-port`, on top of `stp-root-loop` and `stp-old-news` | |
 | Spanning tree: when the root or the way to it changes, a switch tells the next one at once. Before, it waited for its next regular message, up to two seconds later, or ten with a hello time of ten | the news is with all switches of a ring in a moment, and none of them goes by the old news meanwhile | `stp-news-at-once` | |
 | Spanning tree: what a port may not say yet, since it has sent as many messages as `stp txhold` allows in a second, it says in the next second. Before, that waited for its next regular message | with the change above, a ring of three switches that loses its root is whole again in about a second. Before, it took up to two | `stp-held-back` | |
+| Spanning tree: a switch tells its neighbors of every change at once. Before, a second one within three seconds of the first waited for the next regular message, and that could come too late to tell of it | after two changes shortly after one another, nobody goes on sending to the old place, which could last up to five minutes | `stp-each-change`, on top of `stp-clear-shut-ports` and `stp-held-back` | |
 | On board versions 1.1 and 1.2, port 5 has no signal flag any more. The pin it was read from is one of the port's own lights | the port's details no longer say that the signal is lost while a 1G link works | `pcb43-v1-port5-los` | [1179](https://github.com/RTLPlayground/firmware/pull/1179) |
 | The serial console holds 127 characters that come in while a command runs, where it held 16. A character that finds no room is dropped, where it was written over one that waited | a few commands pasted into the serial console at once are all run as they were typed. A whole config still needs a pause after each line | `serial-paste-ring` | |
 | The `l2` command, the list of learned addresses, ends when it has been through the table once. Before, it waited for the first address of the list to come up again | the switch no longer stops answering, its web page too, when that address goes while the list is printed | `l2-list-end` | |
@@ -38,7 +39,7 @@ Once RTLPlayground takes one, it comes back with their `main`, and its line here
 
 **On this branch alone**
 
-- That test has ten more nets here, and 200 that are drawn at random. The ten all fail with RTLPlayground's `main`: they
-  need the changes to spanning tree above. When one of those goes there, a net that needs it can go along.
+- That test has eleven more nets here, and 200 that are drawn at random. The eleven all fail with RTLPlayground's
+  `main`: they need the changes to spanning tree above. When one of those goes there, a net that needs it can go along.
 - The version says `itg`, such as `v0.1.0-itg-1a2b3c4`, so that nobody takes a build of this branch for one of
   RTLPlayground's own.
