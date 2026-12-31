@@ -2505,6 +2505,8 @@ static void scen_way_gets_longer_twice(void)
 	ways_reset();
 }
 
+extern uint16_t stp_sec_tick;
+
 static void scen_no_reason_to_doubt(void)
 {
 	struct sim_bpdu r;
@@ -2541,6 +2543,20 @@ static void scen_no_reason_to_doubt(void)
 		n = tx_frames[2];
 		tick(STP_HZ / 2);
 		check(tx_frames[2] == n, "port 3 has nothing to ask half a second later");
+	}
+	for (int shorter = 0; shorter < 2; shorter++) {
+		three_ways(&up, &nearer, &as_far);
+		if (shorter)
+			up.root_cost = 1000;
+		else
+			up.root_prio = 0x30;
+		while (stp_sec_tick < STP_HZ - 5)
+			tick(1);
+		bpdu_in(&up);
+		links_set(1 << 2);
+		tick(5);
+		bpdu_in(&as_far);
+		check(stp_root_port == 2, "if that goes with its cable, what port 3 hears next counts at once");
 	}
 	ways_reset();
 }
