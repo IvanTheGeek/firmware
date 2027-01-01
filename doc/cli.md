@@ -41,7 +41,7 @@ runs. There's one candidate, shared by the console and every web session.
 
 Two state objects are large: the MAC table, `state.l2` (one entry per MAC the
 switch has learned, thousands on a busy network), and the hardware counters,
-`state.port.N.mib` (55 per port). A `get` of a path above one of them leaves
+`state.port.N.mib` (52 per port). A `get` of a path above one of them leaves
 it out and prints a hint instead, so `get state` stays a snapshot of a
 couple of seconds on the console:
 

@@ -950,14 +950,14 @@ static void cases(void)
 	printf("two levels from 0: state.port.N.mib.K\n");
 	mib_calls = 0;
 	expect("get state.port.3.mib.17", "state.port.3.mib.17 8589934609\nok\n");	/* logical 2, 17 */
-	expect("get state.port.mib.54", "state.port.1.mib.54 54\nstate.port.2.mib.54 4294967350\n"
-	       "state.port.3.mib.54 8589934646\nstate.port.4.mib.54 12884901942\nstate.port.5.mib.54 17179869238\n"
-	       "state.port.6.mib.54 21474836534\nstate.port.7.mib.54 25769803830\nstate.port.8.mib.54 30064771126\n"
-	       "state.port.9.mib.54 34359738422\nok\n");
-	expect("get state.port.3.mib.55", "err state.port.3.mib.55: 0-54\n");
+	expect("get state.port.mib.51", "state.port.1.mib.51 51\nstate.port.2.mib.51 4294967347\n"
+	       "state.port.3.mib.51 8589934643\nstate.port.4.mib.51 12884901939\nstate.port.5.mib.51 17179869235\n"
+	       "state.port.6.mib.51 21474836531\nstate.port.7.mib.51 25769803827\nstate.port.8.mib.51 30064771123\n"
+	       "state.port.9.mib.51 34359738419\nok\n");
+	expect("get state.port.3.mib.52", "err state.port.3.mib.52: 0-51\n");
 	mib_calls = 0;
 	run("get state.port.1.mib");
-	CHECK(mib_calls == 55, "get state.port.1.mib: the getter once an index");
+	CHECK(mib_calls == 52, "get state.port.1.mib: the getter once an index");
 
 	printf("do\n");
 	expect("do port.2.cabletest", "ok\n");
@@ -1287,13 +1287,13 @@ static void kinds(void)
 		const char *o = run("get state");	/* the bulky objects: a hint each */
 		CHECK(strstr(o, "state.controller.acks 0\nstate.port.1.link ") && strstr(o, "state.con.tx_free 2047\nstate.l2: not shown, get state.l2\n") &&
 		      strstr(o, "state.port.N.mib: not shown, get state.port.N.mib\nstate.sfp.1.present on\n") &&
-		      !strstr(o, "state.l2.16.") && !strstr(o, ".mib.54 ") &&
+		      !strstr(o, "state.l2.16.") && !strstr(o, ".mib.51 ") &&
 		      status_ok(o) && !strcmp(o + t_strlen(o) - 3, "ok\n"), "get state: bulky objects as a hint, not their lines");
 		o = run("get state.port.9");
 		CHECK(strstr(o, "state.port.9.lag 0\nstate.port.N.mib: not shown, get state.port.N.mib\nok\n") != 0,
 		      "get state.port.N: its MIB as a hint");
 		o = run("get state.port.9.mib");
-		CHECK(strstr(o, "state.port.9.mib.54 34359738422\nok\n") != 0, "get state.port.N.mib: the counters");
+		CHECK(strstr(o, "state.port.9.mib.51 34359738419\nok\n") != 0, "get state.port.N.mib: the counters");
 	}
 	{
 		const char *o = run("get -a state");
@@ -1302,7 +1302,7 @@ static void kinds(void)
 		      strstr(o, "state.dbg.igmp.port.9.cfg 0x40000008\nstate.health.hw_timeouts 2\n") &&
 		      strstr(o, "state.con.tx_free 2047\nstate.l2.16.mac 02:00:00:00:00:00\n") &&
 		      strstr(o, "state.l2.2288.static off\nstate.lag.1.active 1-2\n") &&
-		      strstr(o, "state.port.9.mib.54 34359738422\nstate.sfp.1.present on\n") &&
+		      strstr(o, "state.port.9.mib.51 34359738419\nstate.sfp.1.present on\n") &&
 		      strstr(o, "state.lacp.port.9.partner_sys 00:00:00:00:00:00\nstate.mgmt.ip 192.168.2.3\n") &&
 		      strstr(o, "state.stp.lag.4.members 1-2\nstate.ntp.synced on\n") &&
 		      strstr(o, "state.loop.blocked 2\nstate.sys.version ") &&

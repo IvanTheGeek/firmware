@@ -693,7 +693,7 @@ step. The cable test keeps one result per port (today one in total: `ct_port`);
 
 ### 7.6 state.port.N.mib (the full counter set; its own object, one port per step)
 
-55 STAT indexes, ~5.5 ms per port. Index 0-7 and 46, 47, 49, 50 are 64-bit; the
+52 STAT indexes, ~5.2 ms per port. Index 0-7 and 46, 47, 49, 50 are 64-bit; the
 others hold two 32-bit counters (hi / lo). Names are the UI's (app.js:3519); they
 move into the schema, so the firmware emits names it never had.
 
@@ -736,19 +736,19 @@ move into the schema, so the firmware emits names it never had.
 | 48 | `rx_err` / `tx_err` (also in 7.5) |
 | 49, 50 (U64) | `tx_good_phy`, `rx_good_phy` |
 | 51 | `rx_err_phy` / `tx_err_phy` |
-| 52-54 | `x52`, `x53`, `x54` (read today, meaning unknown; 20.12) |
+| 52-54 | the next port's 0-2, seen on an RTL8372 (not read; 20.12) |
 
 The SDK-order names are unverified on hardware; `x..` names stand for the unnamed
 halves until they are identified.
 
-**Deviation (P5-5, shipped):** `state.port.N.mib.K`, K the STAT index 0-54 (a
-level of its own, from 0: IX_IDX), one STAT_GET an instance and so a step (the 55
+**Deviation (P5-5, shipped):** `state.port.N.mib.K`, K the STAT index 0-51 (a
+level of its own, from 0: IX_IDX), one STAT_GET an instance and so a step (55
 in one getter were ~5.5 ms). Its one field is nameless: the line is
 `state.port.3.mib.17 123`, the index's raw 64-bit word (the high half, then the
 low, for two 32-bit counters). The 87 names are only in schema.js (`n`, from
 schema/state_mib.py) and `rtlpg_client.py mib N`: names in the firmware would
 have been ~1.7 KB of bank. The nameless field costs 17 B over a field `v`.
-`get state.port.N` includes the port's 55 words (a prefix names the children).
+`get state.port.N` includes the port's 52 words (a prefix names the children).
 
 ### 7.7 state.sfp.S (S = slot 1..2; from the sfp task's caches, free to read)
 
@@ -1670,8 +1670,8 @@ Recommendations in **bold**; each changes the work, so each needs the owner's ca
 11. **Loader boot-count confirm**: keep the 15 s automatic confirm, **yes**; tying it
     to `confirm` after a firmware update (a bad image that boots but loses the
     network rolls back through the loader) is a later option.
-12. **MIB indexes 52-54 and the unnamed halves**: emit as `x52`.. until identified on
-    hardware, **yes**.
+12. **The unnamed halves of the MIB**: emit as `x26_lo`.. until identified on
+    hardware, **yes**. Indexes 52-54 were the next port's first three.
 13. **SFP RX-power calibration** (float polynomial): host/UI applies it, firmware
     emits the raw value and the coefficients, **yes**; integer calibration (temp,
     vcc, bias, tx power) on the switch.

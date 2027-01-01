@@ -1,5 +1,6 @@
 # state.port.N.mib.K (DESIGN.md 7.6): the port's MIB counters, K the STAT
-# index 0-54, one STAT_GET an instance (a step each: the 55 took ~5.5 ms).
+# index 0-51, one STAT_GET an instance (a step each: 55 took ~5.5 ms). From
+# index 52 on the chip has the next port's (seen on an RTL8372).
 #
 # Deviation (P5-5): the value is the index's raw 64-bit word, and the names
 # are only the UI's (schema.js's n, below) and a host's: index 0-7, 46, 47,
@@ -23,10 +24,9 @@ MIB = (["if_in_octets", "if_out_octets", "if_in_ucast", "if_in_mcast", "if_in_bc
            "egress_q7_drop/egress_q6_drop egress_q5_drop/egress_q4_drop egress_q3_drop/egress_q2_drop "
            "egress_q1_drop/egress_q0_drop egress_q7_out/egress_q6_out egress_q5_out/egress_q4_out "
            "egress_q3_out/egress_q2_out egress_q1_out/egress_q0_out").split()] +
-       ["tx_good", "rx_good", ["rx_err", "tx_err"], "tx_good_phy", "rx_good_phy", ["rx_err_phy", "tx_err_phy"],
-        "x52", "x53", "x54"])
-assert len(MIB) == 55
+       ["tx_good", "rx_good", ["rx_err", "tx_err"], "tx_good_phy", "rx_good_phy", ["rx_err_phy", "tx_err_phy"]])
+assert len(MIB) == 52
 
-state("mib", parent="port", count=55, from0=True, get="om_get_port_mib", names=MIB, bulky=True,
+state("mib", parent="port", count=52, from0=True, get="om_get_port_mib", names=MIB, bulky=True,
       tip="STAT counters by index: one 64-bit or two 32-bit (high, low)")
 st("", U64)

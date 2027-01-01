@@ -16,7 +16,7 @@ after the release the same thing must work
 without a timeout:
 
   table    reg 5cac (TBL_CTRL execute): `vlan 30`, get state.l2 (a poll an entry)
-  stat     reg 0f60 (STAT_GET): get state.port.1.mib (55 counters)
+  stat     reg 0f60 (STAT_GET): get state.port.1.mib (52 counters)
   flush    reg 53d4 (L2 flush): `do l2.flush`
   i2c      reg 0418 (I2C_CTRL): an SFP module's read fails, said once
   wel      flash wp (WEL never set): a web config save
