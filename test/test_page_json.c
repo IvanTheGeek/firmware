@@ -217,6 +217,31 @@ static void t_l2_extra_places(void)
 	CHECK(e && (e->c & 0x1c), "and the address at place 0 keeps its own");
 }
 
+/* An entry can age out between the list and the button, and the search for it
+ * then ends at the next one */
+static void t_l2_delete_gone(void)
+{
+	uint8_t m[6] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x02 };
+	const uint16_t gone[] = { 0x010, 0x030, 0x1000 };	/* before it, and behind it, from where the search starts over */
+	const struct hw_l2 *e;
+
+	printf("[test] /l2_del.json deletes nothing else when an entry is gone\n");
+	hw_reset();
+	put(0x020, 0x02, 1, 5, false);
+	for (unsigned i = 0; i < sizeof(gone) / sizeof(gone[0]); i++) {
+		out_reset();
+		l2_delete(gone[i]);
+		CHECK(!strcmp(body(), "{\"result\":0}"), "the page is told");
+		e = hw_l2_find(m, 1);
+		CHECK(e && (e->c & 0x1c), "and the other entry keeps its age");
+	}
+	out_reset();
+	l2_delete(0x020);
+	CHECK(!strcmp(body(), "{\"result\":1}"), "asked for by its own place it goes");
+	e = hw_l2_find(m, 1);
+	CHECK(!e || !(e->c & 0x1c), "it has no age left");
+}
+
 extern uint8_t flash_image[CONFIG_LEN];
 extern uint32_t flash_bytes_read;
 
@@ -281,6 +306,7 @@ int main(void)
 	t_l2();
 	t_l2_page();
 	t_l2_extra_places();
+	t_l2_delete_gone();
 	t_status_counters();
 	t_status_macs();
 	t_config();
