@@ -350,6 +350,18 @@ uint16_t port_link_mask(void) __banked
 	return ((uint16_t)sfr_data[2] << 8) | sfr_data[1];
 }
 
+
+/* What is sent to a port by name leaves a blocked one, too. From the switch's own address it
+ * would have the neighbour look for the switch there. */
+void port_own_address(__xdata uint8_t *mac, __xdata uint8_t port) __banked
+{
+	memcpy(mac, uip_ethaddr.addr, MAC_ADDR_LEN);
+	// An address made from the chip's serial number is a locally administered one already
+	mac[0] ^= mac[0] & 0x02 ? 0x04 : 0x02;
+	mac[5] = (mac[5] & 0xf0) | port;
+}
+
+
 void port_isolate(uint8_t port, __xdata uint16_t pmask) __banked
 {
 	if (port <= MACHINE_MAX_PORT)

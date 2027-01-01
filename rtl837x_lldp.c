@@ -121,7 +121,6 @@ static void lldp_send_ports(uint16_t ttl, uint16_t ports) __reentrant
     __xdata uint8_t *tail;
     uint8_t port_position;
 
-    lldp_set_addresses();
     lldp_set_rtl_wrapper();
 
     p = LLDP_O->payload;
@@ -181,6 +180,7 @@ static void lldp_send_ports(uint16_t ttl, uint16_t ports) __reentrant
     for (uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++) {
 
         if ((1 << port) & ports) {
+            lldp_set_addresses(port);
             LLDP_O->payload[port_position] = '0' + machine.log_to_phys_port[port];
             LLDP_O->rtl_tag.pmask = HTONS((uint16_t)1 << port);
 
@@ -238,10 +238,10 @@ uint8_t om_apply_lldp(uint8_t idx) __banked
     return OM_OK;
 }
 
-void lldp_set_addresses(void) __banked {
+void lldp_set_addresses(uint8_t port) __banked {
     // LLDP destination multicast addr: 01:80:c2:00:00:0e
     memcpyc(LLDP_O->dst.addr, "\x01\x80\xc2\x00\x00\x0e", MAC_ADDR_LEN);
-    memcpy(LLDP_O->src.addr, uip_ethaddr.addr, MAC_ADDR_LEN);
+    port_own_address(LLDP_O->src.addr, port);
 }
 
 void lldp_set_rtl_wrapper(void) __banked {

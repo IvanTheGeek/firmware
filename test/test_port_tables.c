@@ -165,6 +165,30 @@ static void t_lag(void)
 	CHECK((hw_reg_get(RTL837X_TRK_HASH_CTRL_BASE + 8) & 0xff) == 0x06, "a hash already set is kept");
 }
 
+static void t_own_address(void)
+{
+	/* from the factory, made from the serial number, and the other locally administered kind; each ends in a port's number */
+	static const uint8_t first[] = { 0x1c, 0x06, 0x02 };
+	int ok = 1, apart = 1;
+
+	printf("[test] a port's own address\n");
+	for (unsigned i = 0; i < sizeof(first); i++)
+		for (int p = 0; p <= 9; p++) {
+			uint8_t own[6], other[6];
+			uip_ethaddr.addr[0] = first[i];
+			uip_ethaddr.addr[5] = 0x50 | p;
+			port_own_address(own, p);
+			ok &= (own[0] & 3) == 2 && !memcmp(own + 1, uip_ethaddr.addr + 1, 4);
+			apart &= !!memcmp(own, uip_ethaddr.addr, 6);
+			for (int q = 0; q < p; q++) {
+				port_own_address(other, q);
+				apart &= !!memcmp(own, other, 6);
+			}
+		}
+	CHECK(ok, "is a locally administered one, made from the switch's");
+	CHECK(apart, "and neither the switch's nor another port's");
+}
+
 int main(void)
 {
 	printf("== rtl837x_port.c table tests ==\n");
@@ -175,6 +199,7 @@ int main(void)
 	t_static_mgmt();
 	t_flush();
 	t_lag();
+	t_own_address();
 	printf("\n%d checks, %d failed\n", tests_run, tests_failed);
 	return tests_failed ? 1 : 0;
 }
