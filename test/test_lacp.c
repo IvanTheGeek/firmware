@@ -55,6 +55,12 @@ void trap_rma_set(uint16_t reg, uint8_t act)
 	hw_rma_calls++;
 }
 
+void port_own_address(uint8_t *mac, uint8_t port)
+{
+	memcpy(mac, "\x0a\x0b\x0c\x0d\x0e\x0f", MAC_ADDR_LEN);
+	mac[5] = port;
+}
+
 static uint16_t hw_links;
 uint8_t sfr_data[4];
 void reg_read_m(uint16_t reg)
@@ -240,6 +246,16 @@ int main(int argc, char **argv)
 			sane = 0;
 	}
 	CHECK(all_tx && sane, "T1 enable: LACPDU announced on all ports, well-formed");
+
+	int apart = 1;
+	for (int i = TEST_MIN_PORT; i <= TEST_MAX_PORT; i++) {
+		uint8_t own[MAC_ADDR_LEN];
+		port_own_address(own, i);
+		if (memcmp(last_tx[i].src, own, MAC_ADDR_LEN)
+		    || memcmp(last_tx[i].actor.sys, uip_ethaddr.addr, MAC_ADDR_LEN))
+			apart = 0;
+	}
+	CHECK(apart, "T1 each from the port's own address, with the switch's as the system");
 
 	/* T2: partner without SYNC -> actor SYNC only, no members yet */
 	partner_frame(0, SYS_A, P_ACT|P_AGG|P_TO, 1);
