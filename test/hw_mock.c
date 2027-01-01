@@ -272,6 +272,8 @@ static void stat_exec(uint32_t v)
 
 static void reg_store(uint16_t addr, uint32_t v)
 {
+	uint32_t was = regfile[addr];
+
 	hw_writes++;
 	regfile[addr] = v;
 	switch (addr) {
@@ -285,7 +287,7 @@ static void reg_store(uint16_t addr, uint32_t v)
 		break;
 	case RTL837x_L2_TBL_FLUSH_CTRL:
 		if (v & L2_TBL_FLUSH_EXEC) {
-			flush_exec(v);
+			flush_exec(was);	/* a real chip does so now and then */
 			regfile[addr] = v & ~(uint32_t)L2_TBL_FLUSH_EXEC;
 		}
 		break;

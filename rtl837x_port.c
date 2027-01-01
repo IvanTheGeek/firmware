@@ -330,10 +330,15 @@ void vlan_setup(void) __banked
 
 /*
  * Forget the dynamic L2 entries learned on one port.
+ *
+ * The port goes in before the flush-exec bit does. With both in one write, the
+ * chip now and then still takes the ports of the last flush, and this one
+ * keeps its entries.
  */
 void port_l2_forget_port(uint8_t port) __banked
 {
 	REG_SET(RTL837x_L2_TBL_FLUSH_CNF, 0x0);	/* port-based, dynamic entries */
+	REG_SET(RTL837x_L2_TBL_FLUSH_CTRL, ((uint16_t)1) << port);
 	REG_SET(RTL837x_L2_TBL_FLUSH_CTRL, L2_TBL_FLUSH_EXEC | (((uint16_t)1) << port));
 
 	do {
@@ -351,10 +356,11 @@ uint8_t port_l2_forget(void) __banked
 	// port-based (bits 0-1 are 0 and dynamic entries, bit 2 specifies dynamic entries
 	REG_SET(RTL837x_L2_TBL_FLUSH_CNF, 0x0);
 
-	// Flush L2 table for all ports by setting the ports and the flush-exec bit (bit 16)
+	// Flush L2 table for all ports by setting the ports and then the flush-exec bit (bit 16)
 	uint16_t mask = PMASK_6;
 	if (machine_detected.isRTL8373)
 		mask = PMASK_9;
+	REG_SET(RTL837x_L2_TBL_FLUSH_CTRL, mask);
 	REG_SET(RTL837x_L2_TBL_FLUSH_CTRL, L2_TBL_FLUSH_EXEC | mask);
 
 	// Wait for flush completed
