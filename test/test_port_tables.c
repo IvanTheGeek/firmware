@@ -150,6 +150,9 @@ static void t_flush(void)
 	CHECK(hw_l2_find(c, 1) != 0, "entry on another port stays");
 	port_l2_forget();
 	CHECK(hw_l2_find(c, 1) == 0 && hw_l2_find(b, 1) != 0, "forget-all drops every learned entry and keeps the static one");
+	hw_l2_put(0x040, a, 1, 9, true);
+	port_l2_setup();
+	CHECK(hw_l2_find(a, 1) == 0 && hw_l2_find(b, 1) == 0, "the boot drops the static ones, too, and the CPU's");
 }
 
 static void t_lag(void)

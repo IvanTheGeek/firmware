@@ -6,8 +6,9 @@
  * run the table code on the host. Every register is a 32-bit word in a flat
  * file; a few addresses are live: writing TBL_CTRL with EXECUTE performs the
  * table operation at once and clears the bit, STAT_GET fetches a counter,
- * L2_TBL_FLUSH_CTRL drops entries. Nothing here ever reports busy, so a
- * polling loop in the firmware runs exactly once.
+ * L2_TBL_FLUSH_CTRL drops the entries of the ports that it had before EXEC was
+ * written. Nothing here ever reports busy, so a polling loop in the firmware
+ * runs exactly once.
  *
  * The VLAN and L2 entry layouts mirror what rtl837x_port.c writes and what
  * the firmware reads; the decoders below are an independent statement
