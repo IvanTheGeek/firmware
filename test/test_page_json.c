@@ -135,7 +135,10 @@ static void put(uint16_t idx, uint8_t last, uint16_t vid, uint8_t logicalport, b
 
 static void t_l2_delete_own(void)
 {
+	uint8_t was[6];
+
 	printf("[test] /l2_del.json leaves the switch's own entry alone\n");
+	memcpy(was, uip_ethaddr.addr, 6);
 	for (uint32_t flag = 0; flag < 2; flag++) {
 		hw_reset(); out_reset();
 		put(0x020, 0x02, 1, CPU_LOGICAL_PORT, true);
@@ -146,6 +149,7 @@ static void t_l2_delete_own(void)
 		CHECK(!strcmp(body(), "{\"result\":0}"), "the page is told that nothing was deleted");
 		CHECK(hw_l2_count() == 1, flag ? "and nothing was, also when the clear flag was still set" : "and nothing was");
 	}
+	memcpy(uip_ethaddr.addr, was, 6);
 }
 
 static void t_l2(void)
