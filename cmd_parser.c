@@ -1155,7 +1155,7 @@ void parse_sfp(void)
 	handle_sfp();
 	return;
 err:
-	cmd_error("Usage:\n\ttsfp [<PORT> [1g|2g5|10g]]\n");
+	cmd_error("Usage:\n\tsfp [<PORT> [100m|1g|2g5|10g|auto]]\n");
 }
 
 
