@@ -127,7 +127,7 @@ void hw_l2_put(uint16_t idx, const uint8_t mac[6], uint16_t vid, uint16_t port_o
 	if (!e)
 		e = l2_free();
 	e->present = true;
-	e->idx = idx & 0xfff;
+	e->idx = idx;
 	e->a = ((uint32_t)mac[2] << 24) | ((uint32_t)mac[3] << 16) | ((uint32_t)mac[4] << 8) | mac[5];
 	e->b = (0x20u << 24) | ((uint32_t)(vid & 0xfff) << 16) | ((uint32_t)mac[0] << 8) | mac[1];
 	if (mc) {
@@ -139,6 +139,8 @@ void hw_l2_put(uint16_t idx, const uint8_t mac[6], uint16_t vid, uint16_t port_o
 	}
 	if (is_static)
 		e->c |= 1u << 16;
+	else if (!mc)
+		e->c |= 7u << 2;	/* age */
 }
 
 void hw_l2_drop(const uint8_t mac[6], uint16_t vid)
@@ -168,20 +170,21 @@ static void l2_out(const struct hw_l2 *e, uint16_t idx)
 	regfile[RTL837x_L2_DATA_OUT_A] = e ? e->a : 0;
 	regfile[RTL837x_L2_DATA_OUT_B] = e ? e->b : 0;
 	regfile[RTL837x_L2_DATA_OUT_C] = e ? e->c : 0;
-	regfile[RTL837x_TBL_DATA_0] = (regfile[RTL837x_TBL_DATA_0] & ~0x1fffu) | (e ? 0x1000 : 0) | (idx & 0xfff);
+	regfile[RTL837x_TBL_DATA_0] = (regfile[RTL837x_TBL_DATA_0] & ~0x3fffu) | (idx & 0x1000 ? 0x2000 : 0)
+				    | (e ? 0x1000 : 0) | (idx & 0xfff);
 }
 
 static void table_exec(uint32_t ctrl)
 {
-	uint16_t idx   = ((ctrl >> 16) & 0xfff);
+	uint16_t idx   = ((ctrl >> 16) & 0x1fff);
 	uint8_t  type  = ctrl >> 8;
 	bool     write = ctrl & TBL_WRITE;
 
 	if (type == TBL_VLAN) {
 		if (write)
-			vlan_tbl[idx] = regfile[RTL837x_TBL_DATA_IN_A];
+			vlan_tbl[idx & 0xfff] = regfile[RTL837x_TBL_DATA_IN_A];
 		else
-			regfile[RTL837x_L2_DATA_OUT_A] = vlan_tbl[idx];
+			regfile[RTL837x_L2_DATA_OUT_A] = vlan_tbl[idx & 0xfff];
 		return;
 	}
 	if (type != TBL_L2_UNICAST)
@@ -217,7 +220,10 @@ static void table_exec(uint32_t ctrl)
 		return;
 	}
 
-	/* next-entry reads: the first present entry at or after idx, wrapping */
+	/* next-entry reads: the first present entry at or after idx, wrapping.
+	 * Past the last place come the 64 behind 0x1000 again, by other numbers */
+	uint16_t past = idx >= L2_PLACES ? (idx & 0x0fc0) : 0;
+	idx -= past;
 	l2_sort();
 	int n = hw_l2_count();
 	struct hw_l2 *e = 0;
@@ -242,7 +248,7 @@ static void table_exec(uint32_t ctrl)
 		e->c = regfile[RTL837x_TBL_DATA_IN_C];
 		return;
 	}
-	l2_out(e, e ? e->idx : idx);
+	l2_out(e, e ? (e->idx >= 0x1000 ? e->idx + past : e->idx) : idx);
 }
 
 static void flush_exec(uint32_t ctrl)

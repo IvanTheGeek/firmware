@@ -382,14 +382,15 @@ void send_l2(uint16_t idx)
 	 * and forwarding ID (basically VID). The hash-table is 4-way associative,
 	 * i.e. for a given hash value, 4 entries with that same hash can be stored
 	 * (i.e. the hash points to a bucket with up to 4 entries).
-	 * When the table or a hash bucket is full, further entries will lead to
-	 * L2 flooding.
+	 * When a hash bucket is full, an entry goes to one of the 64 more places
+	 * behind the 4096 (L2_PLACES). When those are full, too, further entries
+	 * will lead to L2 flooding.
 	 * To find all entries, we start with entry-index 0 and iteratively search for
 	 * the next entry (with the next higher index), until we arrive again at the first
 	 * entry. The indices are sorted, so if an entry has a smaller index than
 	 * the previous one, we know that we have wrapped around the entire table.
 	 */
-	__xdata uint16_t entry = idx & 0xfff;
+	__xdata uint16_t entry = idx < L2_PLACES ? idx : 0;
 	__xdata uint16_t first_entry = 0xffff; // An illegal entry index
 	__bit first = true;
 	char_to_html('[');
@@ -452,7 +453,7 @@ void send_l2(uint16_t idx)
 
 		// Index
 		reg_read_m(RTL837x_TBL_DATA_0);
-		entry = (((uint16_t)sfr_data[2] & 0x0f) << 8) | sfr_data[3];
+		entry = L2_PLACE_FOUND();
 		if (valid) {
 			str_code_to_html("," JSONQUOTE("idx") ":\"");
 			byte_to_html(entry >> 8);
@@ -460,7 +461,9 @@ void send_l2(uint16_t idx)
 			char_to_html('"');
 			char_to_html('}');
 		}
-		entry += 1; // We want the next entry following after the current entry
+		// We want the next entry following after the current entry
+		if (++entry == L2_PLACES)
+			entry = 0;
 
 		if (first_entry == 0xffff)
 			first_entry = entry;
@@ -486,7 +489,7 @@ void l2_delete(uint16_t idx)
 	sfr_data[2] |= (TBL_LUTREAD_NEXT_L2UC << 6);
 	reg_write_m(RTL837x_TBL_DATA_0);
 
-	REG_WRITE(RTL837X_TBL_CTRL, (idx >> 8) & 0xf, idx, TBL_L2_UNICAST, TBL_EXECUTE);
+	REG_WRITE(RTL837X_TBL_CTRL, idx >> 8, idx, TBL_L2_UNICAST, TBL_EXECUTE);
 	do {
 		reg_read(RTL837X_TBL_CTRL);
 	} while (SFR_DATA_0 & 0x1);

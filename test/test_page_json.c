@@ -150,13 +150,9 @@ static void t_l2(void)
 
 /* Walk the table the way the page does: ask for the index after the last
  * entry of each page until an index comes back that was seen before. */
-static void t_l2_page(void)
+static void l2_walk(int want, int in_pages)
 {
-	printf("[test] /l2.json pages the way the web page walks it\n");
-	hw_reset(); out_reset();
-	for (int i = 0; i < 40; i++)
-		put(0x100 + i * 3, 0x10 + i, 1, i % 8, false);
-	uint8_t seen[4096 / 8] = { 0 };
+	uint8_t seen[0x2000 / 8] = { 0 };
 	int pages = 0, unique = 0, wrapped = 0, idx = 0, biggest = 0;
 	while (!wrapped && pages < 10) {
 		out_reset();
@@ -180,10 +176,45 @@ static void t_l2_page(void)
 		idx = last + 1;
 	}
 	CHECK(wrapped, "the walk ends on a repeated index");
-	CHECK(unique == 40, "and has visited every entry once");
-	CHECK(pages == 2, "in two pages");
+	CHECK(unique == want, "and has visited every entry once");
+	CHECK(pages == in_pages, in_pages == 1 ? "in one page" : "in two pages");
 	CHECK(biggest <= TCP_OUTBUF_SIZE, "no page outgrows outbuf");
 	CHECK(balanced(), "every page is valid JSON");
+}
+
+static void t_l2_page(void)
+{
+	printf("[test] /l2.json pages the way the web page walks it\n");
+	hw_reset(); out_reset();
+	for (int i = 0; i < 40; i++)
+		put(0x100 + i * 3, 0x10 + i, 1, i % 8, false);
+	l2_walk(40, 2);
+}
+
+/* An address whose hash value has its four already is in one of 64 more places */
+static void t_l2_extra_places(void)
+{
+	printf("[test] /l2.json and its delete button know the 64 more places\n");
+	hw_reset(); out_reset();
+	put(0x000, 0x01, 1, 4, false);
+	put(0xfff, 0x02, 1, 5, false);
+	put(0x1000, 0x03, 1, 6, false);
+	put(0x103f, 0x04, 1, 7, false);
+	send_l2(0);
+	CHECK(has("44:03\",\"type\":\"l\",\"port\":7,\"lag\":0,\"idx\":\"1000\""), "the first of them has a number of its own");
+	CHECK(has("\"idx\":\"103f\"") && count("\"mac\":") == 5, "the list goes on to the last of them, and starts over after it");
+	CHECK(balanced(), "valid JSON");
+	l2_walk(4, 1);
+
+	uint8_t m[6] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x03 };
+	out_reset();
+	l2_delete(0x1000);
+	CHECK(has("{\"result\":1}"), "one of them is deleted");
+	const struct hw_l2 *e = hw_l2_find(m, 1);
+	CHECK(!e || !(e->c & 0x1c), "it has no age left");
+	m[5] = 0x01;
+	e = hw_l2_find(m, 1);
+	CHECK(e && (e->c & 0x1c), "and the address at place 0 keeps its own");
 }
 
 extern uint8_t flash_image[CONFIG_LEN];
@@ -249,6 +280,7 @@ int main(void)
 	t_vlanlist();
 	t_l2();
 	t_l2_page();
+	t_l2_extra_places();
 	t_status_counters();
 	t_status_macs();
 	t_config();

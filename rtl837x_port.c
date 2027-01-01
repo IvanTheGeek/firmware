@@ -374,20 +374,20 @@ void port_l2_learned(void) __banked
 	print_string("\n\tMAC\t\tVLAN\ttype\tport\n");
 	__xdata uint16_t entry = 0x0000;
 
-	while (1) {
+	while (entry < L2_PLACES) {
 		uint8_t port = 0;
 		uint8_t lag;
 		reg_read_m(RTL837x_TBL_DATA_0);
 		REG_WRITE(RTL837x_TBL_DATA_0, sfr_data[0], sfr_data[1],sfr_data[2] | 0xc0, sfr_data[3]);
 
-		REG_WRITE(RTL837X_TBL_CTRL, (entry >> 8) & 0xf, entry, TBL_L2_UNICAST, TBL_EXECUTE);
+		REG_WRITE(RTL837X_TBL_CTRL, entry >> 8, entry, TBL_L2_UNICAST, TBL_EXECUTE);
 
 		wait_table_ready();
 
 		// The search starts over at the end of the table: an index below the one asked for ends the list.
 		// Waiting for the first entry to come again would not, since it can age out while we print.
 		reg_read_m(RTL837x_TBL_DATA_0);
-		uint16_t found = (((uint16_t)sfr_data[2] & 0x0f) << 8) | sfr_data[3];
+		uint16_t found = L2_PLACE_FOUND();
 		if (found < entry)
 			break;
 		entry = found;
@@ -1004,7 +1004,7 @@ void port_l2_static_mgmt(__xdata uint8_t *mac, __xdata uint16_t vlan, __xdata bo
 			return;
 		sfr_data[1] |= 0x04; // CLEAR-entry
 		reg_write_m(RTL837x_TBL_DATA_0);
-		__xdata uint16_t idx = (((uint16_t)sfr_data[2] & 0x0f) << 8) | sfr_data[3];
+		__xdata uint16_t idx = L2_PLACE_FOUND();
 		REG_WRITE(RTL837X_TBL_CTRL, idx >> 8, idx & 0xff, TBL_L2_UNICAST, TBL_WRITE | TBL_EXECUTE);
 	} else {
 		// method-0 write: the hardware hashes the key and places the entry

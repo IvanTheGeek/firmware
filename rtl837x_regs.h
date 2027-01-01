@@ -205,6 +205,15 @@
 #define RTL837X_L2_CTRL		0x5350
 #define L2_CTRL_LUT_IPMC_HASH	3
 #define RTL837x_TBL_DATA_0	0x5cb0
+/*
+ * The L2 table has 4096 places, four for each hash value, and behind them 64
+ * more, for addresses whose four are taken. Bits 0 to 11 of TBL_DATA_0 have
+ * the place that a read found, bit 13 is set for one of the 64, and bit 12
+ * says that an entry was found. Past the last place a search finds the 64
+ * once more.
+ */
+#define L2_PLACES		0x1040
+#define L2_PLACE_FOUND()	(((uint16_t)((sfr_data[2] & 0x0f) | ((sfr_data[2] & 0x20) >> 1)) << 8) | sfr_data[3])
 #define RTL837x_L2_DATA_OUT_A	0x5ccc
 #define RTL837x_L2_DATA_OUT_B	0x5cd0
 #define RTL837x_L2_DATA_OUT_C	0x5cd4
