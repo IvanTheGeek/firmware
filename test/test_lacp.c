@@ -507,6 +507,10 @@ int main(int argc, char **argv)
 	CHECK(both_in && hw_members_lag[1] == 0x0010 && lacp_rx_state[5] == LACP_RX_PORT_DISABLED
 	      && !(lacp_actor_state[5] & P_SYNC),
 	      "T25 link down: port leaves the trunk without waiting for the timeout");
+	uint16_t rx5 = lacp_rx_count[5];
+	partner_frame(5, SYS_A, P_ACT|P_AGG|P_TO|P_SYNC|P_COL|P_DIST, 1);
+	CHECK(hw_members_lag[1] == 0x0010 && lacp_rx_state[5] == LACP_RX_PORT_DISABLED && lacp_rx_count[5] == rx5,
+	      "T25b link down: a LACPDU that came in before doesn't bring the port back");
 
 	int txc5 = tx_count[5];
 	hw_links = 0x0030;
