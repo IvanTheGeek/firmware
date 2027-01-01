@@ -228,7 +228,14 @@ static void table_exec(uint32_t ctrl)
 	int n = hw_l2_count();
 	struct hw_l2 *e = 0;
 	if (clear && !write) {
-		l2_out(0, idx);
+		/* The chip then goes on to no other place, says "found" also for an
+		 * empty one, and takes out the entry that it reads */
+		for (int i = 0; i < n; i++)
+			if (l2[i].idx == idx) { e = &l2[i]; break; }
+		l2_out(e, idx);
+		regfile[RTL837x_TBL_DATA_0] |= 0x1000;
+		if (e)
+			e->present = false;
 		return;
 	}
 	for (int i = 0; i < n; i++)
