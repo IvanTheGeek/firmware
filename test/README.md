@@ -22,7 +22,8 @@ fires — so it drops straight into CI.
 - **`hw_mock.c` / `hw_mock.h`** simulate the ASIC edge: a flat register file
   behind `reg_read`/`reg_write` and the `SFR_DATA_*` registers, with a table
   engine that performs a VLAN or L2 operation the moment `TBL_CTRL` is written,
-  fetches a MIB counter on `STAT_GET` and drops entries on `L2_TBL_FLUSH_CTRL`.
+  fetches a MIB counter on `STAT_GET` and drops entries on `L2_TBL_FLUSH_CTRL`,
+  those of the ports that the register had before the write with `EXEC`.
   Nothing ever reports busy, so a polling loop runs once. The header states the
   VLAN and L2 entry layouts independently of the firmware, so a test can hold
   what `rtl837x_port.c` writes against what `page_impl.c` reads.
