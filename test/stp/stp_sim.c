@@ -167,6 +167,12 @@ void port_l2_forget_port(uint8_t port)
 		flush_count[port]++;
 }
 
+void port_own_address(uint8_t *mac, uint8_t port)
+{
+	memcpy(mac, "\x0a\x0b\x0c\x0d\x0e\x0f", 6);
+	mac[5] = port;
+}
+
 static uint8_t mstp_reg[4];
 static int mstp_writes;
 static uint16_t sim_lag[4];
@@ -3701,6 +3707,22 @@ static void scen_link_group(void)
 	memset(sim_lag, 0, sizeof(sim_lag));
 }
 
+static void scen_source_address(void)
+{
+	uint8_t own[6], ok = 1;
+
+	printf("96. each port sends from its own address\n");
+	reset_all();
+	links_set((1 << NPORTS) - 1);
+	secs(3);
+	for (uint8_t p = 0; p < NPORTS; p++) {
+		port_own_address(own, p);
+		ok &= tx_frames[p] && !memcmp(last_tx[p].src_addr, own, 6)
+		      && !memcmp(last_tx[p].bridge.mac, uip_ethaddr.addr, 6);
+	}
+	check(ok, "every BPDU has the port's address as its source, and the switch's as the bridge");
+}
+
 int main(int argc, char **argv)
 {
 	verbose = argc > 1 && argv[1][0] == '-' ? (argv[1][1] == 'd' ? 2 : 1) : 0;
@@ -3800,6 +3822,7 @@ int main(int argc, char **argv)
 	scen_link_reported();
 	scen_link_bounced();
 	scen_link_group();
+	scen_source_address();
 	if (failures) {
 		printf("\n%d check(s) failed\n", failures);
 		return 1;
