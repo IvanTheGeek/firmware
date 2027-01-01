@@ -2285,7 +2285,6 @@ function i18nApply() {
 var S = {
     ports: [],
     n: 0,
-    sfpSlot: [],
     info: {},
     detail: null,
     tip: null,
@@ -2728,13 +2727,6 @@ function pollStatus() {
         var now = Date.now();
         if (!S.n) {
             S.n = s.length;
-            var slot = 0;
-            s.forEach(function(p) {
-                if (p.isSFP) {
-                    slot++;
-                    S.sfpSlot[p.port - 1] = slot;
-                }
-            });
             buildStrip();
         }
         if (S.prev) {
@@ -3143,7 +3135,7 @@ function applyPort(i) {
     if (!en) cmds.push("port " + p.port + " off");
     else if (p.isSFP) {
         if (!p.enabled) cmds.push("port " + p.port + " on");
-        cmds.push("sfp " + S.sfpSlot[i] + " " + spd);
+        cmds.push("sfp " + p.port + " " + spd);
     } else cmds.push("port " + p.port + " " + spd);
     if (mtu && mtu !== S.mtu[i]) {
         if (mtu < 64 || mtu > 16383) {
