@@ -242,6 +242,23 @@ static void t_status_counters(void)
 	CHECK(balanced(), "valid JSON");
 }
 
+static void t_counters(void)
+{
+	char want[TCP_OUTBUF_SIZE] = "[", *p = want + 1;
+
+	printf("[test] /counters.json has the port's 52 words, in order\n");
+	hw_reset(); out_reset();
+	for (int c = 0; c < 64; c++) {
+		hw_counter_set(3, c, 0xfedcba9876543200ULL + c);
+		if (c < 52)
+			p += sprintf(p, "%s\"0xfedcba98765432%02x\"", c ? "," : "", c);
+	}
+	strcpy(p, "]");
+	send_counters(4);
+	CHECK(!strcmp(body(), want), "from 0 to 51, and nothing after them");
+	CHECK(slen <= TCP_OUTBUF_SIZE, "fits the buffer, large as they are");
+}
+
 int main(void)
 {
 	printf("== httpd/page_impl.c JSON tests ==\n");
@@ -250,6 +267,7 @@ int main(void)
 	t_l2();
 	t_l2_page();
 	t_status_counters();
+	t_counters();
 	t_status_macs();
 	t_config();
 	printf("\n%d checks, %d failed\n", tests_run, tests_failed);
