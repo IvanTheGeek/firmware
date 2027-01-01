@@ -44,7 +44,7 @@ there. Once RTLPlayground takes one, it comes back with their `main`, and its li
 
 **On this branch alone**
 
-- That test has eleven more nets here, and 200 that are drawn at random. The eleven all fail with RTLPlayground's
+- That test has fifteen more nets here, and 200 that are drawn at random. The fifteen all fail with RTLPlayground's
   `main`: they need the changes to spanning tree above. When one of those goes there, a net that needs it can go along.
 - The version says `itg`, such as `v0.1.0-itg-1a2b3c4`, so that nobody takes a build of this branch for one of
   RTLPlayground's own.
