@@ -133,6 +133,21 @@ static void put(uint16_t idx, uint8_t last, uint16_t vid, uint8_t logicalport, b
 	hw_l2_put(idx, m, vid, logicalport, st);
 }
 
+static void t_l2_delete_own(void)
+{
+	printf("[test] /l2_del.json leaves the switch's own entry alone\n");
+	for (uint32_t flag = 0; flag < 2; flag++) {
+		hw_reset(); out_reset();
+		put(0x020, 0x02, 1, CPU_LOGICAL_PORT, true);
+		memcpy(uip_ethaddr.addr, base_mac, 6);
+		uip_ethaddr.addr[5] = 0x02;
+		hw_reg_set(RTL837x_TBL_DATA_0, flag << 18);
+		l2_delete(0x020);
+		CHECK(!strcmp(body(), "{\"result\":0}"), "the page is told that nothing was deleted");
+		CHECK(hw_l2_count() == 1, flag ? "and nothing was, also when the clear flag was still set" : "and nothing was");
+	}
+}
+
 static void t_l2(void)
 {
 	printf("[test] /l2.json walks the table\n");
@@ -255,6 +270,7 @@ int main(void)
 	printf("== httpd/page_impl.c JSON tests ==\n");
 	t_vlan();
 	t_vlanlist();
+	t_l2_delete_own();
 	t_l2();
 	t_l2_page();
 	t_status_counters();

@@ -488,7 +488,7 @@ void l2_delete(uint16_t idx)
 	str_code_to_html("{\"result\":");
 	// First, search for the entry based on the index
 	reg_read_m(RTL837x_TBL_DATA_0);
-	sfr_data[1] &= 0xfc;
+	sfr_data[1] &= 0xf8;
 	sfr_data[2] |= (TBL_LUTREAD_NEXT_L2UC << 6);
 	reg_write_m(RTL837x_TBL_DATA_0);
 

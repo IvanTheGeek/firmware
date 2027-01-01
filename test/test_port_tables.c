@@ -134,6 +134,24 @@ static void t_static_mgmt(void)
 	CHECK(hw_l2_count() == 1, "removing an entry that is not there changes nothing");
 }
 
+/* An IGMP leave that empties a group deletes it with the clear flag, and leaves the flag set */
+static void t_l2_clear_flag(void)
+{
+	const uint8_t a[6] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x01 };
+	const uint8_t b[6] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x02 };
+
+	printf("[test] the l2 command deletes nothing when the clear flag is still set\n");
+	hw_reset(); out_reset();
+	hw_l2_put(0x010, a, 1, 4, false);
+	hw_l2_put(0x020, b, 1, 5, true);
+	hw_reg_set(RTL837x_TBL_DATA_0, 1u << 18);
+	port_l2_learned();
+	CHECK(strstr(out_buf, "00:11:22:33:44:01\t") && strstr(out_buf, "00:11:22:33:44:02\t"), "both entries are listed");
+	CHECK(!strstr(out_buf, "\n\n\n"), "and no empty places");
+	CHECK(hw_l2_find(a, 1) != 0, "the learned entry stays in the table");
+	CHECK(hw_l2_find(b, 1) != 0, "and so does the static one");
+}
+
 static void t_flush(void)
 {
 	printf("[test] flushing a port forgets its learned entries only\n");
@@ -174,6 +192,7 @@ int main(void)
 	t_pvid();
 	t_l2mc();
 	t_static_mgmt();
+	t_l2_clear_flag();
 	t_flush();
 	t_lag();
 	printf("\n%d checks, %d failed\n", tests_run, tests_failed);
