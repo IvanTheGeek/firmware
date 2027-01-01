@@ -499,6 +499,12 @@ void l2_delete(uint16_t idx)
 	do {
 		reg_read(RTL837X_TBL_CTRL);
 	} while (SFR_DATA_0 & 0x1);
+	// With nothing at that place any more, the search goes on to the next entry
+	reg_read_m(RTL837x_TBL_DATA_0);
+	if (L2_PLACE_FOUND() != idx) {
+		str_code_to_html("0}");
+		return;
+	}
 	reg_read_m(RTL837x_L2_DATA_OUT_B);
 	if (!(SFR_DATA_24 & 0x20)) {
 		char_to_html('0');
