@@ -512,12 +512,14 @@ static uint8_t stp_tc_prop(uint8_t from) __reentrant
 {
 	stp_armed = 0;
 	for (stp_k = 0; stp_k < STP_ENTITIES; stp_k++) {
-		if (stp_k == from || !stp_ent_active(stp_k) || stp_state_get(stp_k) != STP_FORWARDING)
+		if (stp_k == from || !stp_ent_active(stp_k))
 			continue;
 		if (!STP_RUNS(stp_k) || (stp_pflags[stp_k] & STP_PF_OPEREDGE))
 			continue;
+		/* A port that was shut for this change still has the addresses
+		 * that it learned while it was open. */
 		stp_forget(stp_k);
-		if (stp_tcwhile[stp_k])
+		if (stp_state_get(stp_k) != STP_FORWARDING || stp_tcwhile[stp_k])
 			continue;
 		stp_new_tc_while(stp_k);
 		stp_armed = 1;

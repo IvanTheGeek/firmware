@@ -165,11 +165,11 @@ the LAGs, so it matches the port labels on both ends of a link.
 A topology change is detected when a non-edge port enters forwarding. That
 port, and every other forwarding non-edge port, then carries the TC flag in
 its BPDUs for hello time plus one second (max age plus forward delay with
-`stp.version stp`), and each of the other ports flushes the addresses it
-learned. The root port takes part too: while its TC window runs it sends
-BPDUs toward the root, so the change reaches the rest of the network. With
-`stp.version stp` the root port sends TCN instead, until a Config BPDU with
-TCA comes back.
+`stp.version stp`), and each of the other non-edge ports, forwarding or
+not, flushes the addresses it learned. The root port takes part too: while
+its TC window runs it sends BPDUs toward the root, so the change reaches
+the rest of the network. With `stp.version stp` the root port sends TCN
+instead, until a Config BPDU with TCA comes back.
 
 A TC flag received on a forwarding root or designated port is passed on the
 same way to the other ports, not back to the port it came in on; a port that
