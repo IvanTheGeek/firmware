@@ -190,7 +190,7 @@ static void list_three(const char *what, uint16_t i0, uint16_t i1, uint16_t i2, 
 	port_l2_learned();
 	watchdog_disarm();
 	CHECK(times_listed('1') == 1 && times_listed('2') == 1 && times_listed('3') == 1, what);
-	CHECK(table_reads == 4, "with one read more than there are entries");
+	CHECK(table_reads == (i2 == L2_PLACES - 1 ? 3 : 4), "with one read more than there are entries, unless the last place is taken");
 }
 
 static void t_l2_list(void)
@@ -201,7 +201,9 @@ static void t_l2_list(void)
 	const char *b = strstr(out_buf, "00:11:22:33:44:02\t0001\tlearned\t6\n");
 	const char *c = strstr(out_buf, "00:11:22:33:44:03\t0002\tstatic\tCPU\n");
 	CHECK(a && b && c && a < b && b < c, "in the order of the table, with VLAN, type and port");
-	list_three("the first and the last index of the table", 0x000, 0x001, 0xfff, 0);
+	list_three("the first and the last index of the four to a hash value", 0x000, 0x001, 0xfff, 0);
+	list_three("two that are in the 64 places behind those", 0x010, 0x1000, 0x1001, 0);
+	list_three("the first place of all and the last", 0x000, 0x1000, 0x103f, 0);
 	list_three("the first address goes right after it is listed", 0x010, 0x020, 0x8f0, 1);
 	list_three("the first address goes while the last one is listed", 0x010, 0x020, 0x8f0, 3);
 

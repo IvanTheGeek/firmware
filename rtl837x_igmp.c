@@ -314,7 +314,7 @@ static void igmp_learn(void)
 #ifdef DEBUG
 	print_sfr_data();
 #endif
-	idx = ((sfr_data[2] & 0xf) << 8) | sfr_data[3];
+	idx = L2_PLACE_FOUND();
 	if (igmp_join) {// Join group
 		if (sfr_data[2] & 0x10) {
 			reg_read_m(RTL837x_L2_DATA_OUT_B);
