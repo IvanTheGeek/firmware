@@ -348,12 +348,12 @@ bool send_counters(uint8_t phys_port)
 	dbg_string("sending counters\n"); dbg_byte(log_port);
 
 	char_to_html('[');
-	for (uint8_t counter = 0; counter < 0x37; counter++) {
+	for (uint8_t counter = 0; counter < STAT_COUNTERS; counter++) {
 		STAT_GET(counter, log_port);
 		str_code_to_html("\"0x");
 		counter_to_html();
 		char_to_html('\"');
-		if (counter != 0x36)
+		if (counter != STAT_COUNTERS - 1)
 			char_to_html(',');
 	}
 	char_to_html(']');

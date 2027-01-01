@@ -48,7 +48,7 @@ Array of port properties
 GET parameter `port=<PORTNUM>`
 Array of counters for the specified port
 ```json
-    ["0x22cc9","0x51b02","0x2d4","0x1f","0x164","0x262","0x17b","0x0","0x6","0x0","0x0","0x0","0x0","0x0","0x17b","0x0","0x0","0x0","0x0","0x0","0x2b1","0x1f40000002a","0x7800000008","0x1620000004e","0x8400000008","0x5000000a4","0x0","0x0","0x0","0x3dd","0x45700000000","0x3dd","0x45700000000","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x3dd","0x3dd","0x457","0x0","0x0","0x0","0x0","0x0","0x0","0x0"]
+    ["0x22cc9","0x51b02","0x2d4","0x1f","0x164","0x262","0x17b","0x0","0x6","0x0","0x0","0x0","0x0","0x0","0x17b","0x0","0x0","0x0","0x0","0x0","0x2b1","0x1f40000002a","0x7800000008","0x1620000004e","0x8400000008","0x5000000a4","0x0","0x0","0x0","0x3dd","0x45700000000","0x3dd","0x45700000000","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x3dd","0x3dd","0x457","0x0","0x0","0x0","0x0"]
 ```
 | Index | Description
 | ----|--------------------
@@ -90,29 +90,20 @@ Array of counters for the specified port
 | 35 | Upper 32-bits: Framing Errors; lower 32-bits: unlabeled counter
 | 36 | Upper 32-bits: RX MAC Discards; lower 32-bits: RX MAC IPG Short Drop
 | 37 | Upper 32-bits: unlabeled counter; lower 32-bits: 802.1d TP Learned Entry Discards
-| 38 | Egress Queue 7 Dropped Pkts
-| 39 | Egress Queue 6 Dropped Pkts
-| 40 | Egress Queue 5 Dropped Pkts
-| 41 | Egress Queue 4 Dropped Pkts
-| 42 | Egress Queue 3 Dropped Pkts
-| 43 | Egress Queue 2 Dropped Pkts
-| 44 | Egress Queue 1 Dropped Pkts
-| 45 | Egress Queue 0 Dropped Pkts
-| 46 | Egress Queue 7 Out Pkts
-| 47 | Egress Queue 6 Out Pkts
-| 48 | Egress Queue 5 Out Pkts
-| 49 | Egress Queue 4 Out Pkts
-| 50 | Egress Queue 3 Out Pkts
-| 51 | Egress Queue 2 Out Pkts
-| 52 | Egress Queue 1 Out Pkts
-| 52 | Egress Queue 1 Out Pkts
-| 53 | Egress Queue 0 Out Pkts
-| 54 | TX Good Counter (64-bit)
-| 55 | RX Good Counter (64-bit)
-| 56 | Upper 32-bits: RX Error Counter; lower 32-bits: TX Error Counter
-| 57 | TX Good Counter PHY (64-bit)
-| 58 | RX Good Counter PHY (64-bit)
-| 59 | Upper 32-bits: RX Error Counter PHY; lower 32-bits: TX Error Counter PHY
+| 38 | Upper 32-bits: Egress Queue 7 Dropped Pkts; lower 32-bits: Egress Queue 6 Dropped Pkts
+| 39 | Upper 32-bits: Egress Queue 5 Dropped Pkts; lower 32-bits: Egress Queue 4 Dropped Pkts
+| 40 | Upper 32-bits: Egress Queue 3 Dropped Pkts; lower 32-bits: Egress Queue 2 Dropped Pkts
+| 41 | Upper 32-bits: Egress Queue 1 Dropped Pkts; lower 32-bits: Egress Queue 0 Dropped Pkts
+| 42 | Upper 32-bits: Egress Queue 7 Out Pkts; lower 32-bits: Egress Queue 6 Out Pkts
+| 43 | Upper 32-bits: Egress Queue 5 Out Pkts; lower 32-bits: Egress Queue 4 Out Pkts
+| 44 | Upper 32-bits: Egress Queue 3 Out Pkts; lower 32-bits: Egress Queue 2 Out Pkts
+| 45 | Upper 32-bits: Egress Queue 1 Out Pkts; lower 32-bits: Egress Queue 0 Out Pkts
+| 46 | TX Good Counter (64-bit)
+| 47 | RX Good Counter (64-bit)
+| 48 | Upper 32-bits: RX Error Counter; lower 32-bits: TX Error Counter
+| 49 | TX Good Counter PHY (64-bit)
+| 50 | RX Good Counter PHY (64-bit)
+| 51 | Upper 32-bits: RX Error Counter PHY; lower 32-bits: TX Error Counter PHY
 
 ## eee
 ```json
