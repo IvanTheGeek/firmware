@@ -258,6 +258,9 @@ void lacp_in(void) __banked
 		return;
 	if (lacp_sys_eq(LACP_I->actor.sys, uip_ethaddr.addr))
 		return;
+	// It can have come in before the link went down: then it must not put the port back into the trunk
+	if (!(port_link_mask() & PORT_BIT(port)))
+		return;
 
 
 #ifdef DEBUG
