@@ -803,9 +803,7 @@ void stp_cnf_send(uint8_t port) __reentrant
 	if (stp_tcn || (STP_O->flags & BPDU_FLAG_TC))
 		stp_cnt[STP_CNT_TCTX][port]++;
 
-	memcpy(STP_O->src_addr, uip_ethaddr.addr, 6);
-	STP_O->src_addr[0] |= 0x02;
-	STP_O->src_addr[5] = (uip_ethaddr.addr[5] & 0xf0) | port;
+	port_own_address(STP_O->src_addr, port);
 	memcpy(STP_O->root.mac, root_bridge.mac, 6);
 	memcpy(STP_O->bridge.mac, uip_ethaddr.addr, 6);
 
