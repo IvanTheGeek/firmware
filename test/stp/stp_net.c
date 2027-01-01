@@ -78,7 +78,7 @@ static const struct net {
 	{ "a ring of four with 8 seconds between messages, where one cable goes shortly after another one came back",
 		"ab bc cd da", "0 * stp hello 8; 40 -bc; 48.5 +bc; 51 -da", 0 },
 	{ "a ring of three with one message a second at most, whose root gets a worse priority when a cable is back",
-		"ab bc ca", "0 * stp txhold 1; 40 -ab; 60 +ab; 60.1 a stp prio 5", 0 },
+		"ab bc ca", "0 * stp txhold 1; 40 -ab; 60 +ab; 60 a stp prio 5", 0 },
 	{ "a ring of three with 9 seconds between messages, where one starts its spanning tree anew", "ab bc ca",
 		"20 * stp hello 9; 40 c stp on", 0 },
 	{ "a ring of three with 9 seconds between messages, whose cable at the root goes and comes back", "ab bc ca",
