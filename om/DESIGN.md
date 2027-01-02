@@ -811,7 +811,7 @@ Keyed by the hardware table index (`state.l2.<idx>.*`), walked with
 IGMP/IPMC entries are not listed anywhere today; `state.igmp.group.*` would be a
 second streamed object, later.
 
-**As shipped (P5-5):** a new index kind, IX_STREAM (`state("l2", stream=4096,
+**As shipped (P5-5):** a new index kind, IX_STREAM (`state("l2", stream=4160,
 get=...)`): the engine hands the getter the cursor in `om_key`; it searches the
 table from there (one TBL_LUTREAD_NEXT_L2UC a step), fills om_st and sets
 `om_key` to the entry found, or OM_ERR when the search wraps, finds nothing or the

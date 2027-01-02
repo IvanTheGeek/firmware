@@ -48,7 +48,8 @@ int             hw_l2_count(void);
 const struct hw_l2 *hw_l2_at(int n);           /* n-th present entry in idx order */
 const struct hw_l2 *hw_l2_find(const uint8_t mac[6], uint16_t vid);
 /* Put an entry the way the switch would hold it: a learned unicast entry on
- * one port, or a static one. mc entries use pmask instead of a port. */
+ * one port, or a static one. mc entries use pmask instead of a port. From
+ * 0x1000 on idx is one of the 64 more places (L2_PLACES). */
 void hw_l2_put(uint16_t idx, const uint8_t mac[6], uint16_t vid, uint16_t port_or_pmask, bool is_static);
 void hw_l2_decode(const struct hw_l2 *e, uint8_t mac[6], uint16_t *vid, uint16_t *port_or_pmask,
 		  bool *valid, bool *is_static, bool *mc);

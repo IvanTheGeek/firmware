@@ -898,7 +898,7 @@ static void cases(void)
 	       "state.l2.32.lag 0\nstate.l2.32.static on\nok\n");
 	expect("get state.l2.16.port", "state.l2.16.port 5\nok\n");
 	expect("get state.l2.33", "err state.l2.33: no such entry\n");
-	expect("get state.l2.4096", "err state.l2.4096: 0-4095\n");
+	expect("get state.l2.4160", "err state.l2.4160: 0-4159\n");
 	l2_n = 0;
 	expect("get state.l2", "ok\n");
 	l2_n = 3;
@@ -918,7 +918,7 @@ static void cases(void)
 	expect("get state.l2.17-.vlan", "state.l2.32.vlan 1\nstate.l2.2288.vlan 1\nok\n");
 	expect("get state.l2.16-.vlan", "state.l2.16.vlan 1\nstate.l2.32.vlan 1\nstate.l2.2288.vlan 1\nok\n");
 	expect("get state.l2.2289-", "ok\n");
-	expect("get state.l2.4096-", "err state.l2.4096-: 0-4095\n");
+	expect("get state.l2.4160-", "err state.l2.4160-: 0-4159\n");
 	expect("get port.3-.mtu", "err port.3-.mtu: no such port\n");
 	{
 		static char all[4096], pages[4096];

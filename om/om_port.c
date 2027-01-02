@@ -379,7 +379,7 @@ static __xdata uint16_t ix, want;
 uint8_t om_get_l2(uint8_t idx) __banked
 {
 	(void)idx;
-	if (om_key >> 12 || hw_poll(RTL837X_TBL_CTRL))
+	if (om_key >= L2_PLACES || hw_poll(RTL837X_TBL_CTRL))
 		return OM_ERR;
 	reg_read_m(RTL837x_TBL_DATA_0);
 	sfr_data[1] &= 0xf8;	/* clear the previous LUT operation, including the clear bit */
@@ -389,7 +389,7 @@ uint8_t om_get_l2(uint8_t idx) __banked
 	if (hw_poll(RTL837X_TBL_CTRL))	/* E4: a stuck table ends the walk */
 		return OM_ERR;
 	reg_read_m(RTL837x_TBL_DATA_0);
-	ix = ((uint16_t)(sfr_data[2] & 0x0f) << 8) | sfr_data[3];
+	ix = L2_PLACE_FOUND();
 	reg_read_m(RTL837x_L2_DATA_OUT_B);
 	if (!(sfr_data[0] & 0x20) || ix < om_key)	/* none, or the search wrapped */
 		return OM_ERR;

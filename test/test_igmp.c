@@ -37,16 +37,32 @@ void write_char(char c) { if (verbose) putchar(c); }
 void print_sfr_data(void) { }
 
 static int tbl_writes;
+static int first_place;		/* the group looked up is in the table, at index 0, for port 2 alone */
+static int clear, deleted;	/* the delete flag as last written; writes with it, at index 0 */
 static uint8_t cap_b[4], cap_c[4];
 static uint32_t lm_act;
-void reg_read_m(uint16_t reg) { (void)reg; memset(sfr_data, 0, sizeof(sfr_data)); }
-void reg_write_m(uint16_t reg) { (void)reg; }
+void reg_read_m(uint16_t reg)
+{
+	memset(sfr_data, 0, sizeof(sfr_data));
+	if (first_place && reg == RTL837x_TBL_DATA_0)
+		sfr_data[2] = 0x10;
+	if (first_place && reg == RTL837x_L2_DATA_OUT_C)
+		sfr_data[3] = PORT_BIT(2) >> 2;
+}
+void reg_write_m(uint16_t reg)
+{
+	if (reg == RTL837x_TBL_DATA_0)
+		clear = sfr_data[1] & 0x04;
+}
 /* the table is done at once: reg_read_m reads zero */
 uint8_t hw_poll(uint16_t reg) { (void)reg; return 0; }
 void reg_write(uint16_t reg)
 {
-	if (reg == RTL837X_TBL_CTRL)
+	if (reg == RTL837X_TBL_CTRL) {
 		tbl_writes++;
+		if (clear && (SFR_DATA_0 & TBL_WRITE) && !SFR_DATA_24 && !SFR_DATA_16)
+			deleted++;
+	}
 	if (reg == RTL837X_IPV4_PORT_MC_LM_ACT)
 		lm_act = ((uint32_t)SFR_DATA_24 << 24) | ((uint32_t)SFR_DATA_16 << 16) | ((uint32_t)SFR_DATA_8 << 8) | SFR_DATA_0;
 	if (reg == RTL837x_TBL_DATA_IN_B) {
@@ -250,6 +266,15 @@ int main(int argc, char **argv)
 	build(2, all_hosts, IGMP_V2_LEAVE, grp);
 	CHECK(igmp_packet_handler() == 1, "v2 leave: handled");
 	check_forwarded(2, 1, "v2 leave without entry");
+
+	first_place = 1;
+	build(4, all_hosts, IGMP_V2_LEAVE, grp);
+	igmp_packet_handler();
+	CHECK(!deleted, "a leave on another port: the group stays");
+	build(2, all_hosts, IGMP_V2_LEAVE, grp);
+	igmp_packet_handler();
+	CHECK(deleted == 1, "the last port leaves a group at index 0 of the table: deleted");
+	first_place = 0;
 
 	build(2, all_hosts, IGMP_V2_REPORT, all_hosts);
 	CHECK(igmp_packet_handler() == 1, "local group: handled");

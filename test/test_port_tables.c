@@ -132,6 +132,12 @@ static void t_static_mgmt(void)
 	CHECK(hw_l2_find(mac, 1) != 0, "and leaves the other one");
 	port_l2_static_mgmt(mac, 3, true);
 	CHECK(hw_l2_count() == 1, "removing an entry that is not there changes nothing");
+
+	const uint8_t other[6] = { 0x02, 0x11, 0x22, 0x33, 0x44, 0x66 };
+	hw_l2_put(0x002, other, 2, 4, false);
+	hw_l2_put(0x1002, mac, 2, CPU_LOGICAL_PORT, true);
+	port_l2_static_mgmt(mac, 2, true);
+	CHECK(hw_l2_find(mac, 2) == 0 && hw_l2_find(other, 2) != 0, "in one of the 64 places behind the 4096 it is removed, too, and the one at place 2 is not");
 }
 
 static void t_flush(void)

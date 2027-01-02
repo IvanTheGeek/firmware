@@ -4447,7 +4447,7 @@ function l2Load() {
                 all.push(e);
                 n++;
             }
-            return n < 25 || e.idx >= 4095 ? all : page(e.idx + 1);	/* 4095: the table's last index */
+            return n < 25 || e.idx >= 4159 ? all : page(e.idx + 1);	/* 4159: the table's last index */
         });
     }
     return page(0);

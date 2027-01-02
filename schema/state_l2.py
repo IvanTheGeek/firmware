@@ -1,10 +1,11 @@
 # state.l2.K (DESIGN.md 7.8): the MAC table, streamed: K is the entry's
 # hardware table index, and get walks the table an entry a step
-# (TBL_LUTREAD_NEXT_L2UC) until the search wraps.
+# (TBL_LUTREAD_NEXT_L2UC) until the search wraps. From 4096 on there are 64
+# more (L2_PLACES), for addresses whose four places in the table are taken.
 #
 # Deferred (P5-5): age (not read today).
 
-state("l2", stream=4096, get="om_get_l2",
+state("l2", stream=4160, get="om_get_l2",
       tip="MAC addresses by table index; an entry relearned may move")
 st("mac", MAC())
 st("vlan", U16())
