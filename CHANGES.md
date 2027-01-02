@@ -1,7 +1,7 @@
 # What this branch adds to RTLPlayground's main
 
 The firmware is [RTLPlayground's](https://github.com/RTLPlayground/firmware). This branch, `main-itg`, is its `main`
-(`9370fe6`) with the changes below. Each is on a branch of its own that starts from their `main`, so that any of them
+(`708fc0f`) with the changes below. Each is on a branch of its own that starts from their `main`, so that any of them
 can go there alone, or on top of the branch that its line names. The last column has the pull requests that are open
 there. Once RTLPlayground takes one, it comes back with their `main`, and its line here goes.
 
